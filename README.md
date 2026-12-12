@@ -10,6 +10,12 @@ Run `pnpm install` and `pnpm dev`. Use the URL printed by Vite. Effect UI is pin
 
 Open **Spec** for a guided release notes workflow. Try requesting a revision and then approving a draft. The guide runs separately from your canvas and pauses automatic playback until you close it. Search the guide for a topic or YAML path, browse the field reference, or copy a complete example. **Official spec** opens the version used by Studio on GitHub.
 
+## Design a factory with Claude Code or Codex
+
+Choose **Agent prompt**, optionally describe the outcome you want, then choose **Copy prompt**. Paste it into your local coding agent. Leave the idea blank to start with an interview. Studio includes the complete [Open Factory Spec 0.1](src/spec/SPEC.md) and a working example. It leaves out your current editor contents.
+
+The prompt asks the agent to clarify the workflow, create a playable `factory.yaml` and check its routes. When network access allows, the agent can use a temporary clone of the pinned spec for schema validation. With Node.js it can generate a link to the public Studio site directly from the file. Anyone with the link can read the YAML. If a link is unavailable, paste the returned YAML into the editor.
+
 ## Try a factory
 
 - Select all in the YAML editor and paste a complete `factory.yaml`. Choose a validation message to jump to the line. During an invalid edit the last working diagram remains visible.

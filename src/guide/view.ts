@@ -3,10 +3,9 @@ import { art, icon, tool, type H } from "../view";
 import { tokensFor } from "../yaml/tokens";
 import { chapters, steps, releaseNotes } from "./chapters";
 import { reference } from "./reference";
+import { specSource } from "../spec/source";
 import "./guide.css";
 
-const source =
-  "https://github.com/warpdotdev/open-factory-spec/blob/a2e08ab586c0c962b19a74cec89781c8bd6f88fa/SPEC.md";
 const groups: Record<number, string> = { 0: "Getting started", 2: "Core concepts", 9: "Reference" };
 const jump = (page: number) => Msg.Guide({ page });
 function prose(h: H, text: string) {
@@ -139,23 +138,21 @@ export function guide(h: H, state: NonNullable<Model["guide"]>, copied: string) 
     .attr("aria-label", "Open Factory Spec")
     .on("cancel", Msg.CloseGuide())
     .children(
-      h.div
-        .class("dialog-head")
-        .children(
-          icon(h, "BookOpen"),
-          h.strong("Open Factory Spec"),
-          h.span.class("spec-tag").children("v0.1"),
-          h.span.class("grow"),
-          h.a
-            .attrs({
-              href: source,
-              "aria-label": "Official spec",
-              target: "_blank",
-              rel: "noreferrer",
-            })
-            .children(h.span("Official spec"), icon(h, "ArrowUpRight")),
-          tool(h, "X", "Close guide", Msg.CloseGuide()),
-        ),
+      h.div.class("dialog-head").children(
+        icon(h, "BookOpen"),
+        h.strong("Open Factory Spec"),
+        h.span.class("spec-tag").children("v0.1"),
+        h.span.class("grow"),
+        h.a
+          .attrs({
+            href: specSource,
+            "aria-label": "Official spec",
+            target: "_blank",
+            rel: "noreferrer",
+          })
+          .children(h.span("Official spec"), icon(h, "ArrowUpRight")),
+        tool(h, "X", "Close guide", Msg.CloseGuide()),
+      ),
       h.div.class("guide-layout").children(
         h.div.class("guide-side").children(
           h.label.class("find").children(

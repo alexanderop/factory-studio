@@ -1,6 +1,6 @@
-const prefix = "#factory=v1.";
-const maxBytes = 256 * 1024;
-const maxFragment = 64 * 1024;
+export const prefix = "#factory=v1.";
+export const maxBytes = 256 * 1024;
+export const maxFragment = 64 * 1024;
 
 export const isShare = (hash: string) => hash.startsWith("#factory=");
 

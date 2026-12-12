@@ -2,6 +2,8 @@ import "@fontsource-variable/inter/index.css";
 import "@fontsource/jetbrains-mono/latin-400.css";
 import "./style.css";
 import "./warp/library.css";
+import { agentPrompt } from "./agentPrompt";
+import { agentPromptDialog } from "./agentPromptView";
 import { guide } from "./guide/view";
 import { installArtwork, stageArt } from "./art";
 import { art, icon, tool, type H } from "./view";
@@ -181,6 +183,11 @@ function view(h: H, m: Model) {
         ),
         h.div.class("grow"),
         h.button
+          .class("agent-button")
+          .attrs({ "aria-label": "Agent prompt", title: "Create a factory with your local agent" })
+          .on("click", Msg.OpenAgent())
+          .children(icon(h, "Agent"), h.span("Agent prompt")),
+        h.button
           .class("examples-button")
           .attr("aria-label", "Examples")
           .on("click", Msg.Examples())
@@ -254,7 +261,7 @@ function view(h: H, m: Model) {
                 .class("files-button")
                 .on("click", Msg.File({ name: example.files[0].name }))
                 .children(icon(h, "Folder"), "Files"),
-            m.copied && h.small(m.copied),
+            !m.agent && m.copied && h.small(m.copied),
             tool(h, "Wand", "Autocomplete (Ctrl+Space)", Msg.Complete()),
             tool(h, m.copied === "Copied" ? "Check" : "Copy", "Copy YAML", Msg.Copy()),
             tool(h, "PanelLeft", "Hide editor", Msg.Fullscreen()),
@@ -330,6 +337,7 @@ function view(h: H, m: Model) {
           !data && h.span.class("warning").children("Fix YAML to update the canvas"),
         ),
       ),
+      m.agent && agentPromptDialog(h, m),
       m.share && shareDialog(h, m),
       m.gallery && gallery(h, m),
       m.guide && guide(h, m.guide, m.copied),
@@ -362,6 +370,7 @@ const Studio = Html.component({
     shared,
     brokenLink,
     share: null,
+    agent: null,
     text: initial,
     visible: shared || validate(initial).data ? initial : feature,
     past: [],
@@ -468,6 +477,16 @@ const Studio = Html.component({
     Answer: ($, { answer }) => $.evolve(move($.model, answer)),
     Stop: ($) => $.evolve(withRun($.model, null)),
     Speed: ($) => $.evolve({ speed: $.model.speed === 1 ? 2 : $.model.speed === 2 ? 0.5 : 1 }),
+    OpenAgent: ($) => $.evolve({ agent: { idea: "", preview: false }, menu: false, copied: "" }),
+    AgentIdea: ($, { idea }) =>
+      $.model.agent ? $.evolve({ agent: { ...$.model.agent, idea }, copied: "" }) : $.model,
+    TogglePrompt: ($) =>
+      $.model.agent
+        ? $.evolve({ copied: "", agent: { ...$.model.agent, preview: !$.model.agent.preview } })
+        : $.model,
+    CopyPrompt: ($) =>
+      $.model.agent ? $.run(Copy.make({ text: agentPrompt($.model.agent.idea) })) : $.model,
+    CloseAgent: ($) => $.evolve({ agent: null, copied: "" }),
     Share: ($) =>
       $.evolve({ copied: "", menu: false }).run(PrepareLink.make({ text: $.model.text })),
     ShareReady: ($, { link, error }) => $.evolve({ share: { link, error } }),
@@ -475,7 +494,13 @@ const Studio = Html.component({
     CopyLink: ($) =>
       $.model.share?.link ? $.run(Copy.make({ text: $.model.share.link })) : $.model,
     Copy: ($) => $.run(Copy.make({ text: $.model.text })),
-    Copied: ($, { label }) => $.evolve({ copied: label }),
+    Copied: ($, { label }) =>
+      $.evolve({
+        copied: label,
+        ...($.model.agent && label === "Copy failed"
+          ? { agent: { ...$.model.agent, preview: true } }
+          : {}),
+      }),
     Download: ($) => $.run(Download.make({ text: $.model.text })),
   },
   subscriptions: ({ model: m }) => {
@@ -486,6 +511,7 @@ const Studio = Html.component({
         !d.done &&
         !d.choices.length &&
         !d.gate &&
+        !m.agent &&
         !m.share &&
         !m.guide &&
         !m.gallery &&
@@ -495,6 +521,7 @@ const Studio = Html.component({
           Stream.fromEffect(Effect.as(Effect.sleep(2100 / m.speed), Msg.Step())),
         ),
       !!m.copied &&
+        !(m.agent && m.copied === "Copy failed") &&
         Subscription.make("clear", m.copied, () =>
           Stream.fromEffect(Effect.as(Effect.sleep(1800), Msg.Copied({ label: "" }))),
         ),
@@ -502,15 +529,17 @@ const Studio = Html.component({
         HtmlSubscription.shortcuts([
           {
             key: "Escape",
-            message: m.share
-              ? Msg.CloseShare()
-              : m.menu
-                ? Msg.Menu()
-                : m.run
-                  ? Msg.Stop()
-                  : m.fullscreen
-                    ? Msg.Fullscreen()
-                    : Msg.OpenScope({ scope: m.scope.slice(0, -1) }),
+            message: m.agent
+              ? Msg.CloseAgent()
+              : m.share
+                ? Msg.CloseShare()
+                : m.menu
+                  ? Msg.Menu()
+                  : m.run
+                    ? Msg.Stop()
+                    : m.fullscreen
+                      ? Msg.Fullscreen()
+                      : Msg.OpenScope({ scope: m.scope.slice(0, -1) }),
           },
         ]),
     ];

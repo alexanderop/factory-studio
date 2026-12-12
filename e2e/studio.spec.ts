@@ -78,7 +78,7 @@ test("paste invalid YAML, recover, and create the first stage of a new factory",
   await page.getByText("New factory").click();
   await page.getByText("Add first stage").click();
   await page.getByLabel("Stage name").fill("Build");
-  await page.getByLabel("Prompt").fill("Create the app");
+  await page.getByRole("textbox", { name: "Prompt", exact: true }).fill("Create the app");
   await page.getByRole("dialog").getByRole("button", { name: "Add stage" }).click();
   await expect(page.getByRole("button", { name: "Edit Build" })).toBeVisible();
 });

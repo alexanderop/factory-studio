@@ -2,6 +2,11 @@
 // foreground color so focus, selection and disabled states stay consistent.
 type Glyph = { line?: string; solid?: string; tint?: string };
 const glyphs = {
+  Agent: {
+    line: "M12 5H5a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h13a3 3 0 0 0 3-3v-6M6 10l3 3-3 3m6 0h4",
+    solid: "M18 0c.8 4 2 5.2 6 6-4 .8-5.2 2-6 6-.8-4-2-5.2-6-6 4-.8 5.2-2 6-6Z",
+    tint: "M3 8h13l4 4v7H3Z",
+  },
   Link: {
     line: "M9.5 14.5l5-5M10 6l2-2a5.65 5.65 0 0 1 8 8l-3 3a5.65 5.65 0 0 1-7.5.45M14 18l-2 2a5.65 5.65 0 0 1-8-8l3-3a5.65 5.65 0 0 1 7.5-.45",
   },
