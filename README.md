@@ -14,9 +14,19 @@ Run `pnpm install` and `pnpm dev`. Use the URL printed by Vite. Effect UI is pin
 - Play the sample, take the quick-fix path, respond at Review and choose Changes requested to see work return to Implement. Playback waits for you to interpret natural-language conditions and responses. It simulates orchestration locally. It never calls agents, opens referenced files or executes prompts.
 - The project menu offers a blank document and two examples. The browser keeps one current draft in local storage. Export a copy before switching projects. Undo and redo are available during this session.
 
+## Explore Warp examples
+
+**Examples** opens a searchable gallery of all 22 factories in the [Warp examples snapshot](https://github.com/warpdotdev/warp-factory-examples/tree/3d3bc5df1fe23192b90e1429a8bc4e91252711d4/examples). Pick **Blueprints** for 12 playable workflows or **Dynamic** for 10 factories that let workers decide the steps. Hover over a stage in a busy graph to isolate its outgoing routes. For a first run, try **Human gate**.
+
+The editor loads the original `factory.yaml` as an editable copy. **Files** lets you read the bundled worker, automation, runner, scorer, skill and webhook definitions. They remain read-only. Follow **Full example** for the complete upstream directory, including setup instructions and scripts. Export saves the root YAML only.
+
+Warp uses `v1alpha1`. Its compatibility profile checks shared factory and graph rules plus the Warp fields used in these examples. It does not certify full compatibility with Warp's runtime. Open Factory Spec `0.1` validation remains separate.
+
+The examples retain their [upstream MIT license](public/warp-examples-LICENSE.txt). To refresh the snapshot, run `node scripts/import-warp.mjs /path/to/warp-factory-examples` against a clean checkout, then review the changes, example names, version and tests.
+
 ## Scope
 
-Validation uses the upstream `factory.schema.json` and `common.schema.json` in `src/spec` under Warp’s MIT license. It also checks duplicate keys, repository forge requirements, stage uniqueness, scope containment, sibling targets and reachability. Verifying worker roles and the existence of referenced workers, runners and prompt files requires the rest of the factory repository. Only the root YAML document is loaded here.
+Validation uses the upstream `factory.schema.json` and `common.schema.json` in `src/spec` under Warp’s MIT license. It also checks duplicate keys, repository forge requirements, stage uniqueness, scope containment, sibling targets and reachability. Verifying worker roles and the existence of referenced workers, runners and prompt files requires the rest of the factory repository. Only the root YAML document is validated.
 
 Canvas edits serialize the YAML document, so whitespace and quoting may change. The simulator follows the root entry point. Disconnected stages can be drawn but require an external trigger or a new connection to be reached.
 

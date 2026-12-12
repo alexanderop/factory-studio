@@ -1,0 +1,357 @@
+.examples-button,
+.files-button {
+  color: #c8c8d1;
+  gap: 7px;
+  white-space: nowrap;
+}
+.examples-button .icon,
+.files-button .icon,
+.library .dialog-head > .icon {
+  color: #ae9fff;
+}
+.files-button {
+  font-size: 12px;
+  padding: 0 6px;
+}
+.library {
+  width: min(875px, 95vw);
+  background: #19191d;
+}
+.library[open] {
+  display: flex;
+  flex-direction: column;
+  height: min(745px, 88dvh);
+}
+.library .dialog-head {
+  flex: none;
+  padding: 17px 21px;
+  gap: 10px;
+  font-size: 16px;
+  letter-spacing: -0.25px;
+}
+.library .count {
+  font-size: 11px;
+  background: #303037;
+  color: #c2c2d0;
+  padding: 3px 7px;
+  border-radius: 6px;
+}
+.filters,
+.find,
+.segments,
+.example-heading,
+.library-footer,
+.dynamic-label,
+.overview-links {
+  display: flex;
+  align-items: center;
+}
+.filters {
+  gap: 16px;
+  padding: 16px 21px;
+}
+.find {
+  flex-direction: row;
+  position: relative;
+  flex: 1;
+}
+.find .icon {
+  position: absolute;
+  left: 12px;
+  color: #92929c;
+}
+.find input {
+  padding: 10px 12px 10px 37px;
+}
+.segments {
+  padding: 3px;
+  background: #111114;
+  border-radius: 9px;
+}
+.segments button {
+  font-size: 12px;
+  color: #a6a6b0;
+  padding: 0 13px;
+}
+.segments button[aria-pressed="true"] {
+  color: #e6e2ff;
+  background: #33313f;
+  box-shadow: 0 1px 3px #0006;
+}
+.examples-grid {
+  overflow: auto;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  padding: 2px 21px 20px;
+  gap: 12px;
+  flex: 1;
+}
+.examples-grid > p {
+  grid-column: 1/-1;
+  text-align: center;
+  padding: 50px 10px;
+  color: var(--muted);
+}
+.example-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 11px;
+  height: auto;
+  padding: 17px 18px;
+  text-align: left;
+  background: #212126;
+  border: 1px solid #35353c;
+  border-radius: 11px;
+}
+.example-card:hover:not(:disabled) {
+  background: #292833;
+  border-color: #7167a5;
+}
+.example-heading {
+  gap: 9px;
+  font-size: 14px;
+  letter-spacing: -0.18px;
+  color: #f5f5f9;
+}
+.example-heading .icon:first-child,
+.stats span {
+  color: #ae9eff;
+}
+.example-heading .icon:last-child {
+  color: #8e8d9e;
+  width: 15px;
+}
+.dynamic-card .icon:first-child,
+.dynamic-card .stats span,
+.dynamic-label {
+  color: #6dd9be;
+}
+.example-card .summary {
+  font-size: 12.5px;
+  line-height: 1.55;
+  font-weight: 410;
+  color: #b5b5c3;
+}
+.stats {
+  color: #94949f;
+  font-size: 11.5px;
+  margin-top: auto;
+  padding-top: 3px;
+  white-space: pre-wrap;
+}
+.library-footer {
+  border-top: 1px solid #343438;
+  justify-content: space-between;
+  font-size: 12px;
+  color: #aaa9b6;
+  padding: 10px 20px;
+  gap: 12px;
+  line-height: 1.5;
+}
+.library-footer a,
+.overview-links a {
+  white-space: nowrap;
+  color: #c1b6ff;
+  padding: 0 4px;
+  gap: 4px;
+}
+.library-footer a .icon,
+.overview-links a .icon {
+  width: 14px;
+}
+.file-select {
+  padding: 18px 22px;
+}
+.file-viewer pre {
+  font: 13px/1.7 var(--mono);
+  white-space: pre-wrap;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  flex: 1;
+  padding: 20px 24px;
+  color: #d4d2e0;
+  background: #131316;
+  margin: 0;
+}
+.canvas.concealed {
+  display: none;
+}
+.overview {
+  background:
+    radial-gradient(circle, #2b2b32 0.88px, transparent 1px) 0 0/20px 20px,
+    #101013;
+  overflow: auto;
+  flex: 1;
+  display: grid;
+  padding: 30px;
+}
+.overview-body {
+  margin: auto;
+  max-width: 530px;
+  width: 100%;
+  padding: 25px;
+  border: 1px solid #37373f;
+  background: #19191ef7;
+  border-radius: 17px;
+  box-shadow: 0 12px 35px #0002;
+}
+.dynamic-label {
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 560;
+}
+.overview-body h2 {
+  margin: 12px 0 6px;
+  font-weight: 600;
+  letter-spacing: -0.5px;
+  font-size: 21px;
+}
+.overview-body p {
+  color: #b4b3c2;
+  line-height: 1.6;
+}
+.resource-group {
+  margin: 18px 0;
+}
+.resource-group small {
+  display: block;
+  color: #a5a4b3;
+  font-size: 12px;
+  margin: 0 0 7px;
+}
+.resource-group button {
+  border: 1px solid #363640;
+  background: #222228;
+  width: 100%;
+  border-radius: 8px;
+  gap: 8px;
+  padding: 10px 12px;
+  margin-bottom: 5px;
+  height: auto;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.resource-group button:hover:not(:disabled) {
+  background: #2c2b35;
+  border-color: #706797;
+}
+.resource-group span {
+  font-size: 11px;
+  color: #adacb9;
+  text-align: right;
+}
+.resource-group .icon:first-child {
+  color: var(--violet);
+}
+.resource-group .icon:last-child {
+  color: #82828f;
+  width: 14px;
+}
+.overview-links {
+  gap: 16px;
+  margin-top: 12px;
+}
+.sim-body details p,
+.sim-body details {
+  white-space: pre-wrap;
+}
+.sim-body summary {
+  cursor: pointer;
+  color: #b9adff;
+  font-size: 12px;
+  padding: 6px 0;
+}
+@media (max-width: 940px) {
+  .examples-button span {
+    display: none;
+  }
+  .examples-button {
+    padding: 0 6px;
+  }
+}
+@media (max-width: 800px) {
+  .examples-button {
+    margin-right: 74px;
+  }
+  .project-name {
+    max-width: calc(100vw - 325px);
+  }
+  .overview {
+    padding: 16px;
+  }
+  .overview-body {
+    padding: 17px;
+  }
+  .filters {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .segments button {
+    flex: 1;
+  }
+  .examples-grid {
+    grid-template-columns: 1fr;
+  }
+  .library-footer {
+    font-size: 11px;
+  }
+  .resource-group button {
+    flex-wrap: wrap;
+  }
+  .files-button {
+    font-size: 0;
+    gap: 0;
+  }
+}
+@media (max-width: 450px) {
+  .examples-button {
+    margin-right: 32px;
+  }
+  .project-name {
+    max-width: calc(100vw - 244px);
+  }
+  .filters {
+    padding: 12px;
+  }
+  .examples-grid {
+    padding: 2px 12px 14px;
+  }
+  .library-footer {
+    padding: 10px 12px;
+  }
+}
+.edge-label {
+  z-index: 1;
+}
+.edges.dense .side:not(.outgoing) .edge-label:not(.live) {
+  display: none;
+}
+.edges.dense .side .wire {
+  opacity: 0.68;
+}
+.edges.dense .side .wire.live {
+  opacity: 1;
+}
+.edges.highlight .connection:not(.outgoing) {
+  opacity: 0.22;
+}
+.edges.highlight .outgoing .wire {
+  opacity: 1;
+  color: #b1a3ff;
+  stroke-width: 2;
+}
+.edges.highlight .outgoing .edge-label {
+  border-color: #6f5f9e;
+}
+.connection:hover .wire {
+  color: #b4a9ff;
+}
+@media (max-width: 800px) {
+  .narrow .edge-label {
+    max-width: 138px;
+  }
+}

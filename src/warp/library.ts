@@ -1,0 +1,219 @@
+import { Command } from "@effect/ui";
+import { Effect, Schema } from "effect";
+import { type Model, Msg } from "../model";
+import { type H, icon, tool } from "../view";
+import catalog from "./catalog.json";
+type Example = (typeof catalog.items)[number];
+const source =
+  "https://github.com/warpdotdev/warp-factory-examples/tree/" + catalog.revision + "/examples";
+const examples = catalog.items;
+export const findExample = (name: string) => examples.find((item) => item.name === name);
+const names: Record<string, string> = {
+  "sdlc-issue-to-pr": "SDLC issue to PR",
+  "warp-default-blueprint": "Warp default blueprint",
+  "product-change-implementation": "Product change implementation",
+  "single-repo-quickstart": "Single-repo quickstart",
+  "slack-to-pr": "Slack to PR",
+  "linear-to-pr": "Linear to PR",
+  "jira-to-pr": "Jira to PR",
+  "github-assigned-issue": "GitHub assigned issue",
+  "github-skill": "GitHub skill",
+  "blueprint-linear": "Linear blueprint",
+  "blueprint-human-gate": "Human gate",
+  "blueprint-revision-loop": "Revision loop",
+  "poteto-factory": "Poteto Factory",
+  "code-review-only": "Code review only",
+  "ui-verification": "UI verification",
+  "common-automations": "Common automations",
+  "cve-remediation": "CVE remediation",
+  "pqc-migration": "PQC migration",
+  "monorepo-product": "Monorepo product",
+  "related-services": "Related services",
+  "multi-harness": "Multi-harness",
+  "self-hosted-worker": "Self-hosted worker",
+};
+export const displayName = (item: Example) => names[item.id] ?? item.name;
+const workers = (item: Example) => item.files.filter((f) => f.name.endsWith("/worker.md"));
+const automations = (item: Example) => item.files.filter((f) => f.name.endsWith("/automation.md"));
+const plural = (n: number, word: string) => n + " " + word + (n === 1 ? "" : "s");
+const link = (h: H, url: string, label: string) =>
+  h.a
+    .attrs({ href: url, target: "_blank", rel: "noreferrer" })
+    .children(label, icon(h, "ArrowUpRight"));
+const close = (h: H) => tool(h, "X", "Close", Msg.CloseLibrary());
+export function gallery(h: H, m: Model) {
+  const query = m.query.toLowerCase().trim().split(/\s+/);
+  const items = examples.filter((item) => {
+    const text = [
+      displayName(item),
+      item.id,
+      item.description,
+      ...item.files.map((f) => f.name + " " + f.detail),
+    ]
+      .join(" ")
+      .toLowerCase();
+    return (
+      (m.filter === "All" || Boolean(item.stages) === (m.filter === "Blueprints")) &&
+      query.every((q) => text.includes(q))
+    );
+  });
+  return h.dialog
+    .modal(true)
+    .class("library")
+    .attr("aria-label", "Warp examples")
+    .on("cancel", Msg.CloseLibrary())
+    .children(
+      h.div
+        .class("dialog-head")
+        .children(
+          icon(h, "Layers"),
+          h.strong("Warp examples"),
+          h.span.class("count").children(String(examples.length)),
+          h.div.class("grow"),
+          close(h),
+        ),
+      h.div.class("filters").children(
+        h.label.class("find").children(
+          icon(h, "Search"),
+          h.input
+            .attrs({
+              type: "search",
+              placeholder: "Search factories, workers, integrations…",
+              "aria-label": "Search examples",
+            })
+            .value(m.query)
+            .on("input", ({ value }) => Msg.Search({ query: value })),
+        ),
+        h.div.class("segments").children(
+          ["All", "Blueprints", "Dynamic"].map((filter) =>
+            h.button
+              .attr("aria-pressed", String(m.filter === filter))
+              .on("click", Msg.Filter({ filter }))
+              .children(filter),
+          ),
+        ),
+      ),
+      h.div.class("examples-grid").children(
+        !items.length && h.p("No matching factories. Try another search or filter."),
+        items.map((item) =>
+          h.button
+            .class("example-card", item.stages ? "blueprint-card" : "dynamic-card")
+            .attr("aria-label", displayName(item))
+            .on("click", Msg.Replace({ text: item.text }))
+            .children(
+              h.span
+                .class("example-heading")
+                .children(
+                  icon(h, item.stages ? "Workflow" : "Zap"),
+                  h.strong(displayName(item)),
+                  h.span.class("grow"),
+                  icon(h, m.text === item.text ? "Check" : "ArrowRight"),
+                ),
+              h.span.class("summary").children(item.description),
+              h.span
+                .class("stats")
+                .children(
+                  h.span(item.stages ? plural(item.stages, "stage") : "Dynamic"),
+                  " · ",
+                  plural(workers(item).length, "worker"),
+                  automations(item).length > 0 &&
+                    " · " + plural(automations(item).length, "automation"),
+                ),
+            ),
+        ),
+      ),
+      h.div
+        .class("library-footer")
+        .children(
+          h.span("Opens an editable copy. Undo returns to your previous YAML."),
+          link(h, source, "View on GitHub"),
+        ),
+    );
+}
+export const ReadCompanion = Command.make(
+  "ReadCompanion",
+  { args: { name: Schema.String, index: Schema.Number } },
+  ({ name, index }) =>
+    Effect.tryPromise(() => import("./companions.json")).pipe(
+      Effect.match({
+        onSuccess: (files) => Msg.FileLoaded({ name, content: files.default[index] }),
+        onFailure: () =>
+          Msg.FileLoaded({
+            name,
+            content: "Could not load this file. Open the full example on GitHub.",
+          }),
+      }),
+    ),
+);
+export function exampleFiles(h: H, item: Example, name: string, content: string) {
+  const file = item.files.find((f) => f.name === name) ?? item.files[0];
+  return h.dialog
+    .modal(true)
+    .class("library", "file-viewer")
+    .attr("aria-label", "Example files")
+    .on("cancel", Msg.CloseLibrary())
+    .children(
+      h.div
+        .class("dialog-head")
+        .children(
+          icon(h, "FileCode2"),
+          h.strong(displayName(item)),
+          h.span.class("grow"),
+          close(h),
+        ),
+      h.div.class("file-select").children(
+        h.select
+          .attr("aria-label", "Companion file")
+          .value(file.name)
+          .on("change", ({ value }) => Msg.File({ name: value }))
+          .children(item.files.map((f) => h.option.attr("value", f.name).children(f.name))),
+      ),
+      h.pre(content),
+      h.div
+        .class("library-footer")
+        .children(
+          h.span("Read-only example · Export saves factory.yaml"),
+          link(h, source + "/" + item.id, "Full example"),
+        ),
+    );
+}
+export function overview(h: H, item: Example) {
+  const group = (heading: string, files: Example["files"], kind: "Bot" | "Zap" | "Server") =>
+    files.length > 0 &&
+    h.section.class("resource-group").children(
+      h.small(heading),
+      files.map((f) =>
+        h.button
+          .on("click", Msg.File({ name: f.name }))
+          .children(
+            icon(h, kind),
+            h.strong(f.name.split("/")[1].replace(/\.yaml$/, "")),
+            h.div.class("grow"),
+            h.span(f.detail.toLowerCase().replaceAll("_", " ")),
+            icon(h, "ArrowRight"),
+          ),
+      ),
+    );
+  return h.div.class("overview").children(
+    h.div.class("overview-body").children(
+      h.div.class("dynamic-label").children(icon(h, "Zap"), "Dynamic routing"),
+      h.h2(displayName(item)),
+      h.p(item.description),
+      group("Automations", automations(item), "Zap"),
+      group("Workers", workers(item), "Bot"),
+      group(
+        "Runners",
+        item.files.filter((f) => f.name.startsWith("runners/")),
+        "Server",
+      ),
+      h.p("Workers decide how to proceed. Add a stage to define a playable blueprint."),
+      h.div.class("overview-links").children(
+        h.button
+          .class("secondary")
+          .on("click", Msg.File({ name: item.files[0].name }))
+          .children(icon(h, "Layers"), "Browse files"),
+        link(h, source + "/" + item.id, "Full example"),
+      ),
+    ),
+  );
+}

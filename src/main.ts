@@ -1,6 +1,16 @@
 import "@fontsource-variable/inter/index.css";
 import "@fontsource/jetbrains-mono/latin-400.css";
 import "./style.css";
+import "./warp/library.css";
+import { icon, tool, type H } from "./view";
+import {
+  ReadCompanion,
+  gallery,
+  exampleFiles,
+  overview,
+  findExample,
+  displayName,
+} from "./warp/library";
 import { BrowserHost, Html, HtmlSubscription } from "@effect/ui/html";
 import { Command, Subscription } from "@effect/ui";
 import { Effect, Layer, Schema, Stream } from "effect";
@@ -34,20 +44,6 @@ const drafts = Effect.fn("Draft.read")(function* () {
   const stored = yield* Effect.try(() => localStorage.getItem(draftKey));
   return yield* Schema.decodeUnknownEffect(Schema.String)(stored ?? feature);
 });
-type H = Html.H<typeof Msg.Type>;
-const icon = (h: H, name: Icon) =>
-  h.svg
-    .class("icon", "i-" + name)
-    .attrs({ viewBox: "0 0 24 24", "aria-hidden": "true" })
-    .children(h.use.attr("href", "#" + name));
-const tool = (h: H, name: Icon, label: string, action: typeof Msg.Type, disabled = false) =>
-  h.button
-    .class("tool")
-    .attrs({ title: label, "aria-label": label })
-    .disabled(disabled)
-    .on("click", action)
-    .children(icon(h, name));
-
 function simulation(h: H, data: Factory, run: Run, m: Model) {
   const s = describe(data, run);
   const wait = s.gate || s.choices.length > 0;
@@ -84,7 +80,9 @@ function simulation(h: H, data: Factory, run: Run, m: Model) {
               s.label,
             ),
           h.div.class("who").children(icon(h, "Bot"), s.worker, " · ", s.mode),
-          h.p(s.description),
+          s.description && s.description.length > 330
+            ? h.details.children(h.summary("Stage instructions"), h.p(s.description))
+            : h.p(s.description),
           s.inputs && h.p("Inputs · " + s.inputs),
           s.outputs && h.p("Outputs · " + s.outputs),
           s.gate &&
@@ -126,6 +124,9 @@ function simulation(h: H, data: Factory, run: Run, m: Model) {
 function view(h: H, m: Model) {
   const { data, issues } = validate(m.text);
   const run = m.run;
+  const warp = data?.schemaVersion === "v1alpha1";
+  const example = warp ? findExample(data.name) : undefined;
+  const dynamic = example && !data?.blueprint;
   const detail = data && run ? describe(data, run) : null;
   const blocked = !!detail?.gate || !!detail?.choices.length;
   const scope = scopeAt(data ?? { name: "", repositories: [] }, run?.path ?? m.scope);
@@ -140,26 +141,39 @@ function view(h: H, m: Model) {
     .class(m.mobileCanvas && "show-canvas", m.fullscreen && "fullscreen", !!run && "simulating")
     .children(
       h.header.children(
-        h.div.class("brand").children(h.img.attrs({ src: "./mark.svg", alt: "" }), "Factory Studio"),
+        h.div
+          .class("brand")
+          .children(h.img.attrs({ src: "./mark.svg", alt: "" }), "Factory Studio"),
         h.span.class("slash").children("/"),
         h.div.class("project").children(
           h.button
             .class("project-name")
             .attr("aria-expanded", String(m.menu))
             .on("click", Msg.Menu())
-            .children(h.span(data?.name ?? "Draft"), icon(h, "ChevronDown")),
+            .children(
+              h.span(example ? displayName(example) : (data?.name ?? "Draft")),
+              icon(h, "ChevronDown"),
+            ),
           m.menu && h.div.class("backdrop").on("click", Msg.Menu()),
           m.menu &&
             h.div
               .class("dropdown")
               .children(
                 file("New factory", blank, "FilePlus2"),
-                h.small("Examples"),
+                h.button
+                  .on("click", Msg.Examples())
+                  .children(icon(h, "Layers"), "Browse Warp examples"),
+                h.small("Studio starters"),
                 file("Feature delivery", feature, "GitBranch"),
                 file("Release checks", nested, "Layers"),
               ),
         ),
         h.div.class("grow"),
+        h.button
+          .class("examples-button")
+          .attr("aria-label", "Examples")
+          .on("click", Msg.Examples())
+          .children(icon(h, "Layers"), h.span("Examples")),
         h.a
           .class("spec-link")
           .attrs({
@@ -197,16 +211,19 @@ function view(h: H, m: Model) {
       ),
       h.div.class("workspace").children(
         h.section.class("source").children(
-          h.div
-            .class("bar")
-            .children(
-              icon(h, "FileCode2"),
-              h.strong("factory.yaml"),
-              h.div.class("grow"),
-              m.copied && h.small(m.copied),
-              tool(h, m.copied === "Copied" ? "Check" : "Copy", "Copy YAML", Msg.Copy()),
-              tool(h, "PanelLeft", "Hide editor", Msg.Fullscreen()),
-            ),
+          h.div.class("bar").children(
+            icon(h, "FileCode2"),
+            h.strong("factory.yaml"),
+            h.div.class("grow"),
+            example &&
+              h.button
+                .class("files-button")
+                .on("click", Msg.File({ name: example.files[0].name }))
+                .children(icon(h, "Layers"), "Files"),
+            m.copied && h.small(m.copied),
+            tool(h, m.copied === "Copied" ? "Check" : "Copy", "Copy YAML", Msg.Copy()),
+            tool(h, "PanelLeft", "Hide editor", Msg.Fullscreen()),
+          ),
           h.div
             .class("editor")
             .onMount(Editor({ text: m.text, line: m.line, revision: m.revision })),
@@ -221,7 +238,9 @@ function view(h: H, m: Model) {
                   ? issues.length + " issue" + (issues.length === 1 ? "" : "s")
                   : "Valid YAML",
                 h.span.class("grow"),
-                h.span.class("spec-version").children("Open Factory Spec v0.1"),
+                h.span
+                  .class("spec-version")
+                  .children(warp ? "Warp v1alpha1 · compatibility" : "Open Factory Spec v0.1"),
                 icon(h, m.errors ? "ChevronDown" : "ChevronUp"),
               ),
             m.errors &&
@@ -235,7 +254,9 @@ function view(h: H, m: Model) {
                           .children(h.b("L" + i.line), i.message),
                       )
                     : h.p(
-                        "Factory schema and blueprint checks passed. External worker, runner and prompt files are outside this single-file check.",
+                        warp
+                          ? "Warp example compatibility checks passed. This checks shared factory and blueprint rules plus the Warp fields used here. It does not validate the full Warp runtime configuration."
+                          : "Factory schema and blueprint checks passed. External worker, runner and prompt files are outside this single-file check.",
                       ),
                 ),
           ),
@@ -244,8 +265,8 @@ function view(h: H, m: Model) {
           h.div.class("bar").children(
             m.fullscreen && tool(h, "PanelLeft", "Show editor", Msg.Fullscreen()),
             icon(h, "Workflow"),
-            h.strong("Blueprint"),
-            h.span.class("count").children(count + " stage" + (count === 1 ? "" : "s")),
+            h.strong(dynamic ? "Factory overview" : "Blueprint"),
+            !dynamic && h.span.class("count").children(count + " stage" + (count === 1 ? "" : "s")),
             h.div.class("grow"),
             tool(h, "Undo2", "Undo", Msg.Undo(), !m.past.length),
             tool(h, "Redo2", "Redo", Msg.Redo(), !m.future.length),
@@ -263,10 +284,13 @@ function view(h: H, m: Model) {
                 Msg.Fullscreen(),
               ),
           ),
-          h.div.class("canvas").onMount(Canvas(m)),
+          h.div.class("canvas", dynamic && "concealed").onMount(Canvas(m)),
+          dynamic && overview(h, example),
           !data && h.span.class("warning").children("Fix YAML to update the canvas"),
         ),
       ),
+      m.gallery && gallery(h, m),
+      example && m.file && exampleFiles(h, example, m.file, m.fileBody),
       h.button
         .class("mobile-toggle")
         .on("click", Msg.TogglePanel())
@@ -303,6 +327,11 @@ const Studio = Html.component({
     speed: 1,
     scope: [],
     menu: false,
+    gallery: false,
+    file: "",
+    fileBody: "",
+    query: "",
+    filter: "All",
     errors: !validate(initial).data,
     addRequest: 0,
     line: 0,
@@ -322,7 +351,10 @@ const Studio = Html.component({
       $.evolve({
         ...updated($.model, text),
         scope: [],
-        past: [...$.model.past, $.model.text],
+        gallery: false,
+        file: "",
+        fullscreen: false,
+        past: [...$.model.past.slice(-99), $.model.text],
         future: [],
       }),
     Undo: ($) => {
@@ -343,6 +375,22 @@ const Studio = Html.component({
         ? m
         : $.evolve({ ...updated(m, text), past: [...m.past, m.text], future: m.future.slice(1) });
     },
+    Examples: ($) => $.evolve({ gallery: true, menu: false, query: "", filter: "All" }),
+    CloseLibrary: ($) => $.evolve({ gallery: false, file: "" }),
+    File: ($, { name }) => {
+      const file = findExample(validate($.model.text).data?.name ?? "")?.files.find(
+        (f) => f.name === name,
+      );
+      return file
+        ? $.evolve({ file: name, fileBody: "Loading…" }).run(
+            ReadCompanion.make({ name, index: file.index }),
+          )
+        : $.model;
+    },
+    FileLoaded: ($, { name, content }) =>
+      name === $.model.file ? $.evolve({ fileBody: content }) : $.model,
+    Search: ($, { query }) => $.evolve({ query }),
+    Filter: ($, { filter }) => $.evolve({ filter }),
     Menu: ($) => $.evolve({ menu: !$.model.menu }),
     Errors: ($) => $.evolve({ errors: !$.model.errors }),
     TogglePanel: ($) => $.evolve({ mobileCanvas: !$.model.mobileCanvas }),
@@ -378,6 +426,8 @@ const Studio = Html.component({
         !d.done &&
         !d.choices.length &&
         !d.gate &&
+        !m.gallery &&
+        !m.file &&
         !m.run?.paused &&
         Subscription.make("tick", m.revision + "-" + m.speed, () =>
           Stream.fromEffect(Effect.as(Effect.sleep(2100 / m.speed), Msg.Step())),

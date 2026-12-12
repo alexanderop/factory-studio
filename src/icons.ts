@@ -37,6 +37,9 @@ import {
   PanelLeft,
   RotateCcw,
   GitBranch,
+  Search,
+  Zap,
+  Server,
 } from "lucide";
 const icons = {
   ArrowUpRight,
@@ -76,6 +79,9 @@ const icons = {
   PanelLeft,
   RotateCcw,
   GitBranch,
+  Search,
+  Zap,
+  Server,
 };
 export type Icon = keyof typeof icons;
 export function svg(icon: Icon) {

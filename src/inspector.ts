@@ -1,3 +1,4 @@
+import { findExample } from "./warp/library";
 import { button, el } from "./dom";
 import {
   branches,
@@ -67,7 +68,14 @@ export function openInspector(
     close();
   };
   const id = field(name ? "Display name" : "Stage name", s?.displayName ?? title(name));
-  const worker = field("Worker", s?.worker ?? "task-worker");
+  const data = validate(text).data;
+  const foreman =
+    data?.schemaVersion === "v1alpha1"
+      ? findExample(data.name)
+          ?.files.find((f) => f.detail === "FOREMAN")
+          ?.name.split("/")[1]
+      : undefined;
+  const worker = field("Worker", s?.worker ?? foreman ?? "task-worker");
   const prompt = field(
     typeof s?.prompt === "object" ? "Prompt file" : "Prompt",
     typeof s?.prompt === "string" ? s.prompt : (s?.prompt?.file ?? ""),
@@ -122,6 +130,7 @@ export function openInspector(
           worker.input.value.trim(),
           prompt.input.value.trim(),
           points[where.input.selectedIndex],
+          foreman,
         ),
       );
     };

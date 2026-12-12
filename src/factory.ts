@@ -31,6 +31,8 @@ export interface Stage {
   stages?: Scope["stages"];
 }
 export interface Factory {
+  schemaVersion?: string;
+  description?: string;
   name: string;
   blueprint?: Scope;
   codeForges?: string[];
@@ -57,9 +59,32 @@ export const scopePath = (path: readonly string[]) => [
   "blueprint",
   ...path.flatMap((k) => ["stages", k]),
 ];
-const check = new Ajv2020({ strict: false, allErrors: true, ownProperties: true })
-  .addSchema(common, "common.schema.json")
-  .compile<Factory>(factory);
+const ajv = new Ajv2020({ strict: false, allErrors: true, ownProperties: true }).addSchema(
+  common,
+  "common.schema.json",
+);
+const checkOpen = ajv.compile<Factory>(factory);
+// A bounded compatibility profile for the fields in Warp's published examples.
+// Do not rewrite the document or silently accept Warp fields in Open Factory Spec.
+const defaults = factory.properties.workerDefaults;
+const checkWarp = ajv.compile<Factory>({
+  ...factory,
+  properties: {
+    ...factory.properties,
+    schemaVersion: { const: "v1alpha1" },
+    alias: { type: "string", minLength: 1 },
+    credentialStrategy: { type: "string", minLength: 1 },
+    github: {
+      type: "object",
+      properties: { mcpEnabled: { type: "boolean" } },
+      additionalProperties: false,
+    },
+    workerDefaults: {
+      ...defaults,
+      properties: { ...defaults.properties, workerHost: { type: "string", minLength: 1 } },
+    },
+  },
+});
 
 function analyze(text: string): Report {
   const lines = new Map<string, number>();
@@ -83,6 +108,7 @@ function analyze(text: string): Report {
       issues.push({ line: counter.linePos(e.pos[0]).line, message: e.message });
     if (issues.length) return { issues, lines };
     const data: unknown = doc.toJS({ maxAliasCount: 50 });
+    const check = doc.get("schemaVersion") === "v1alpha1" ? checkWarp : checkOpen;
     if (!check(data)) {
       for (const err of check.errors ?? []) {
         const path = err.instancePath

@@ -19,12 +19,13 @@ export function insertStage(
   worker: string,
   prompt: string,
   point?: ReturnType<typeof insertionPoints>[number],
+  foreman = "foreman",
 ) {
   return change(text, (doc) => {
     const base = scopePath(path);
     if (!point) {
       doc.setIn(base, {
-        worker: "foreman",
+        worker: foreman,
         start: { to: name },
         stages: { [name]: { worker, prompt, to: "end" } },
       });

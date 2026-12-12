@@ -36,7 +36,8 @@ function drawEdge(
   to: Box,
   side: number,
   label: string,
-  offset: number,
+  lane: number,
+  rail: number,
   active: boolean,
   insert: () => void,
   description: string,
@@ -66,8 +67,8 @@ function drawEdge(
     const a = from.x + (side * from.w) / 2,
       b = to.x + side * (to.w / 2 + 2);
     x =
-      (side > 0 ? Math.max(a, b) : Math.min(a, b)) +
-      side * ((from.w < 300 ? 76 : 119) + offset * 55);
+      (side > 0 ? Math.max(a, b, rail) : Math.min(a, b, -rail)) +
+      side * ((rail < 150 ? 76 : 119) + lane * (rail < 150 ? 9 : 19));
     const y1 = from.y + (self ? 17 : 0),
       y2 = to.y - (self ? 17 : 0);
     y = (y1 + y2) / 2;
@@ -91,6 +92,7 @@ function drawEdge(
   if (active) wire.classList.add("live");
   wire.append(path, head, dot);
   const group = el("div", "connection");
+  if (side) group.classList.add("side");
   const hit = path.cloneNode();
   if (hit instanceof SVGElement) {
     hit.classList.add("hit");
@@ -99,6 +101,7 @@ function drawEdge(
   group.append(wire);
   const add = button(description, "Plus", insert);
   add.classList.add("insert");
+  if (label) add.title = label + " · " + description;
   center(add, x, y);
   group.append(add);
   layer.append(group);
@@ -112,6 +115,7 @@ function drawEdge(
     center(pill, x, y);
     group.append(pill);
   }
+  return group;
 }
 
 export function createCanvas(node: HTMLElement, send: Send) {
@@ -174,31 +178,67 @@ export function createCanvas(node: HTMLElement, send: Send) {
     scale = Math.max(0.08, Math.min(2.5, scale * factor));
     apply();
   }
+  // Separate overlapping side routes. Use the same rail again after its last target.
+  function lanes() {
+    const occupied: number[][] = [[], []];
+    const routes: number[] = [];
+    if (scope)
+      for (const [i, name] of order.entries()) {
+        if (name === "end") continue;
+        for (const edge of branches(name === "start" ? scope.start.to : scope.stages[name].to)) {
+          const j = order.indexOf(edge.stage);
+          if (j === i + 1) {
+            routes.push(0);
+            continue;
+          }
+          const bank = occupied[j <= i ? 0 : 1];
+          const start = Math.min(i, j),
+            end = Math.max(i, j);
+          const free = bank.findIndex((stop) => stop < start);
+          const lane = free < 0 ? bank.length : free;
+          bank[lane] = end;
+          routes.push(lane);
+        }
+      }
+    return routes;
+  }
+  function focusRoutes(key?: string) {
+    edges.classList.toggle("highlight", !!key);
+    for (const child of edges.querySelectorAll<HTMLElement>(".connection"))
+      child.classList.toggle("outgoing", child.dataset.from === key);
+  }
   function redraw() {
     edges.replaceChildren();
+    edges.classList.remove("highlight");
     if (!scope) return;
     const visited = model.run?.history.filter((k) => order.includes(k)) ?? [];
     const last = visited.at(-1);
+    const layout = lanes();
+    const rail = node.clientWidth < 600 ? 129 : 168;
+    edges.classList.toggle(
+      "dense",
+      layout.some((n) => n > 1),
+    );
     let index = 0;
     order.slice(0, -1).forEach((name, i) => {
       const from = boxes.get(name);
       if (!from || !scope) return;
       const routes = branches(name === "start" ? scope.start.to : scope.stages[name].to);
-      let left = 0,
-        right = 0;
+
       routes.forEach(({ stage, when }) => {
         const to = boxes.get(stage);
         if (!to) return;
         const j = order.indexOf(stage);
         const side = j <= i ? -1 : j === i + 1 ? 0 : 1;
         const at = index++;
-        drawEdge(
+        const group = drawEdge(
           edges,
           from,
           to,
           side,
           when,
-          side < 0 ? left++ : side > 0 ? right++ : 0,
+          layout[at],
+          rail,
           name === last && model.run?.node === stage,
           () => {
             if (!model.run && validate(model.text).data)
@@ -206,6 +246,7 @@ export function createCanvas(node: HTMLElement, send: Send) {
           },
           "Insert stage between " + title(name) + " and " + title(stage),
         );
+        group.dataset.from = name;
       });
     });
   }
@@ -235,6 +276,8 @@ export function createCanvas(node: HTMLElement, send: Send) {
       const card = el("button", s ? "stage" : "terminal " + name);
       center(card, box.x, box.y);
       card.dataset.node = name;
+      card.onpointerenter = card.onfocus = () => focusRoutes(name);
+      card.onpointerleave = card.onblur = () => focusRoutes();
       card.style.width = box.w + "px";
       card.style.height = box.h + "px";
       card.setAttribute("aria-label", s ? "Edit " + label : label);
@@ -297,7 +340,8 @@ export function createCanvas(node: HTMLElement, send: Send) {
       scope &&
       (Array.isArray(scope.start.to) ||
         Object.values(scope.stages).some((s) => Array.isArray(s.to)));
-    const width = branched ? (narrow ? 568 : 758) : wStage + 55;
+    const laneCount = lanes().reduce((max, n) => Math.max(max, n), 0);
+    const width = branched ? (narrow ? 580 + 18 * laneCount : 780 + 38 * laneCount) : wStage + 55;
     scale = scope ? Math.min(1.08, Math.max(0.22, room / total), node.clientWidth / width) : 1;
     pan = { x: 0, y: narrow ? -21 : 0 };
     boxes.clear();

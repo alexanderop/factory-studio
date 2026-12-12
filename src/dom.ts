@@ -16,15 +16,15 @@ export function button(label: string, icon: Icon | null, click: () => void, cls 
   return b;
 }
 export function station(name: string) {
-  const key = /triage|intake|issue/i.test(name)
+  const key = /triage|intake|issue|extract|research|prepare/i.test(name)
     ? "triage"
-    : /plan|spec|design/i.test(name)
+    : /plan|spec|design|draft|write|proposal/i.test(name)
       ? "plan"
-      : /implement|build|code|develop/i.test(name)
+      : /implement|build|code|develop|^work$|migrate/i.test(name)
         ? "implement"
         : /review|test|verif|check|audit/i.test(name)
           ? "review"
-          : /ship|deploy|release|publish/i.test(name)
+          : /ship|deploy|release|publish|handoff|completion/i.test(name)
             ? "ship"
             : "other";
   const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");

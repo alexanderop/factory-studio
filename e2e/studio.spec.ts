@@ -127,3 +127,72 @@ test("mobile switches from blueprint to editing and plays a nested factory", asy
     "Run the test suite.",
   );
 });
+
+test("browse the complete Warp library and load every factory", async ({ page }) => {
+  test.setTimeout(60000);
+  const gallery = page.getByRole("dialog", { name: "Warp examples" });
+  const open = () => page.getByRole("button", { name: "Examples", exact: true }).click();
+  await open();
+  await gallery.getByRole("button", { name: "Dynamic", exact: true }).click();
+  await expect(gallery.getByText("Dynamic", { exact: true })).toHaveCount(11);
+  await gallery.getByRole("button", { name: "Blueprints", exact: true }).click();
+  await expect(gallery.getByText(/^\d+ stages$/)).toHaveCount(12);
+  await gallery.getByRole("button", { name: "All", exact: true }).click();
+  const names = await gallery.getByRole("strong").allTextContents();
+  const cards = names.slice(1);
+  expect(cards.length).toBe(22);
+  for (const name of cards) {
+    await gallery.getByRole("button", { name, exact: true }).click();
+    await expect(page.getByRole("button", { name, exact: true })).toBeVisible();
+    await expect(page.getByText("Warp v1alpha1 · compatibility")).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "Factory YAML" })).toContainText("v1alpha1");
+    await expect(page.getByRole("button", { name: "Files", exact: true })).toBeVisible();
+    await open();
+  }
+  await page.keyboard.press("Escape");
+  await expect(gallery).not.toBeVisible();
+});
+test("search, read bundled files and edit a dynamic example", async ({ page }) => {
+  await page.getByRole("button", { name: "Examples", exact: true }).click();
+  await page.getByLabel("Search examples").fill("common automations");
+  await page.getByRole("button", { name: "Common automations", exact: true }).click();
+  await page.getByRole("button", { name: /ci-failure-triage/ }).click();
+  await expect(page.getByRole("dialog")).toContainText("workflow_run_completed");
+  await page.getByLabel("Companion file").selectOption("workers/maintainer/worker.md");
+  await expect(page.getByRole("dialog")).toContainText("workerRole: FOREMAN");
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await page.getByText("Add stage").click();
+  const form = page.getByRole("dialog");
+  await form.getByLabel("Stage name").fill("Investigate");
+  await form.getByLabel("Prompt").fill("Check the CI run");
+  await form.getByRole("button", { name: "Add stage" }).click();
+  await expect(page.getByRole("button", { name: "Edit Investigate" })).toContainText("maintainer");
+  await expect(page.getByRole("textbox", { name: "Factory YAML" })).toContainText(
+    "alias: Maintenance",
+  );
+  await page.getByLabel("Undo").click();
+  await expect(page.getByText("Factory overview")).toBeVisible();
+  await page.getByLabel("Undo").click();
+  await expect(page.getByRole("button", { name: "Feature delivery" })).toBeVisible();
+});
+test("open a Warp blueprint on mobile, export its original YAML and simulate a human gate", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  const click = (name: string) => page.getByRole("button", { name, exact: true }).click();
+  await click("Examples");
+  await click("Human gate");
+  const download = page.waitForEvent("download");
+  await click("Export YAML");
+  const text = await readFile(await (await download).path(), "utf8");
+  expect(text).toContain("schemaVersion: v1alpha1");
+  expect(text).toContain("name: blueprint-human-gate");
+  await click("Play");
+  await expect(page.getByLabel("Gate response")).toBeVisible({ timeout: 5000 });
+  await page.getByLabel("Gate response").fill("Customers");
+  await click("Respond");
+  await page.getByRole("button", { name: /audience-choice selects customers/ }).click();
+  await expect(page.getByRole("region", { name: "Simulation" })).toContainText("Running · Write");
+  await click("Next step");
+  await expect(page.getByText("Completed · End")).toBeVisible();
+});
