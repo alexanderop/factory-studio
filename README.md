@@ -10,6 +10,7 @@ Run `pnpm install` and `pnpm dev`. Use the URL printed by Vite. Effect UI is pin
 
 - Select all in the YAML editor and paste a complete `factory.yaml`. Choose a validation message to jump to the line. During an invalid edit the last working diagram remains visible.
 - Click a stage to edit its worker, prompt, transitions or gates. Click Start to edit entry transitions. Hover over a connection and click + to insert a stage, or choose **Add stage** and select a transition. A nested stage has an **Open nested workflow** action.
+- Select the icon beside a stage name to pick an illustration. Use the arrow keys to browse and Enter to choose. Your selection travels with the YAML as `x-studio-icon`. Choose **Auto** to remove the override and infer the icon from the stage ID.
 - Drag a stage to change its position. Layout offsets travel with the YAML in `x-studio-offset`. Reset layout clears these fields in the current scope. Drag empty space to pan and pinch or use the controls to zoom.
 - Play the sample, take the quick-fix path, respond at Review and choose Changes requested to see work return to Implement. Playback waits for you to interpret natural-language conditions and responses. It simulates orchestration locally. It never calls agents, opens referenced files or executes prompts.
 - The project menu offers a blank document and two examples. The browser keeps one current draft in local storage. Export a copy before switching projects. Undo and redo are available during this session.

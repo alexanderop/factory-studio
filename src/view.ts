@@ -1,3 +1,4 @@
+import type { Art } from "./art";
 import type { Html } from "@effect/ui/html";
 import type { Msg } from "./model";
 import type { Icon } from "./icons";
@@ -14,3 +15,9 @@ export const tool = (h: H, name: Icon, label: string, action: typeof Msg.Type, d
     .disabled(disabled)
     .on("click", action)
     .children(icon(h, name));
+
+export const art = (h: H, key: Art) =>
+  h.svg
+    .class("art", "art-" + key)
+    .attrs({ viewBox: "0 0 64 64", "aria-hidden": "true" })
+    .children(h.use.attr("href", "#art-" + key));

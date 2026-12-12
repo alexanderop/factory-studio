@@ -33,6 +33,8 @@ test("add a stage, edit it and export YAML, then undo and redo", async ({ page }
   await page.getByText("Add stage").click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Stage name").fill("Unit tests");
+  await dialog.getByLabel("Choose stage icon").click();
+  await dialog.getByRole("button", { name: "Gauge", exact: true }).click();
   await dialog.getByLabel("Prompt").fill("Test the patch");
   await dialog.getByRole("button", { name: "Add stage" }).click();
   await expect(page.getByRole("button", { name: "Edit Unit tests" })).toBeVisible();
@@ -53,6 +55,7 @@ test("add a stage, edit it and export YAML, then undo and redo", async ({ page }
   const text = await readFile(await (await result).path(), "utf8");
   expect(text).toContain("to: unit-tests");
   expect(text).toContain("worker: test-runner");
+  expect(text).toContain("x-studio-icon: gauge");
 });
 test("paste invalid YAML, recover, and create the first stage of a new factory", async ({
   page,
@@ -141,6 +144,10 @@ test("browse the complete Warp library and load every factory", async ({ page })
   const names = await gallery.getByRole("strong").allTextContents();
   const cards = names.slice(1);
   expect(cards.length).toBe(22);
+  const pictures = await gallery
+    .locator(".example-heading .art use")
+    .evaluateAll((icons) => icons.map((icon) => icon.getAttribute("href")));
+  expect(new Set(pictures).size).toBe(22);
   for (const name of cards) {
     await gallery.getByRole("button", { name, exact: true }).click();
     await expect(page.getByRole("button", { name, exact: true })).toBeVisible();
@@ -195,4 +202,43 @@ test("open a Warp blueprint on mobile, export its original YAML and simulate a h
   await expect(page.getByRole("region", { name: "Simulation" })).toContainText("Running · Write");
   await click("Next step");
   await expect(page.getByText("Completed · End")).toBeVisible();
+});
+test("stage icons follow edits, history, reload and playback", async ({ page }) => {
+  const click = (name: string) => page.getByRole("button", { name, exact: true }).click();
+  const stage = page.getByRole("button", { name: "Edit Triage", exact: true });
+  const picture = stage.locator("svg.art use");
+  await stage.click();
+  await click("Choose stage icon");
+  const icons = page.getByRole("group", { name: "Stage icons" });
+  const sizes = await icons
+    .locator("svg.art")
+    .evaluateAll((nodes) => nodes.map((node) => (node as SVGGraphicsElement).getBBox().width));
+  expect(sizes.length).toBe(59);
+  expect(Math.min(...sizes)).toBeGreaterThan(0);
+  await icons.getByRole("button", { name: "Rocket", exact: true }).click();
+  await click("Save changes");
+  await expect(picture).toHaveAttribute("href", "#art-rocket");
+  const yaml = page.getByRole("textbox", { name: "Factory YAML" });
+  await expect(yaml).toContainText("x-studio-icon: rocket");
+  await click("Undo");
+  await expect(picture).toHaveAttribute("href", "#art-inbox");
+  await click("Redo");
+  await expect(picture).toHaveAttribute("href", "#art-rocket");
+  await page.reload();
+  await expect(picture).toHaveAttribute("href", "#art-rocket");
+  await click("Play simulation");
+  await expect(
+    page.getByRole("region", { name: "Simulation" }).locator(".art use"),
+  ).toHaveAttribute("href", "#art-rocket");
+  await click("Stop simulation");
+  await page.setViewportSize({ width: 393, height: 852 });
+  await stage.click();
+  await click("Choose stage icon");
+  expect(await icons.evaluate((panel) => panel.scrollWidth <= panel.clientWidth)).toBe(true);
+  await page.keyboard.press("Home");
+  await icons.getByRole("button", { name: "Automatic" }).press("Enter");
+  await click("Save changes");
+  await expect(picture).toHaveAttribute("href", "#art-inbox");
+  await click("YAML");
+  await expect(yaml).not.toContainText("x-studio-icon");
 });

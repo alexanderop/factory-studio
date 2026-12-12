@@ -20,6 +20,7 @@ export interface Scope {
 }
 export interface Stage {
   "x-studio-offset"?: unknown;
+  "x-studio-icon"?: unknown;
   displayName?: string | null;
   worker: string;
   to: Target;

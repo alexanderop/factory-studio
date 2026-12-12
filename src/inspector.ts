@@ -1,3 +1,4 @@
+import { iconPicker } from "./art/picker";
 import { findExample } from "./warp/library";
 import { button, el } from "./dom";
 import {
@@ -81,9 +82,12 @@ export function openInspector(
     typeof s?.prompt === "string" ? s.prompt : (s?.prompt?.file ?? ""),
     true,
   );
+  const picker = iconPicker(name, id.input, s?.["x-studio-icon"], !!s?.stages);
   if (name !== "start") {
     id.input.placeholder = "e.g. Run tests";
-    body.append(id.wrap, worker.wrap);
+    const identity = el("div", "stage-identity");
+    identity.append(picker.root, id.wrap);
+    body.append(identity, worker.wrap);
     if (!s?.stages) body.append(prompt.wrap);
     else
       body.append(
@@ -131,6 +135,7 @@ export function openInspector(
           prompt.input.value.trim(),
           points[where.input.selectedIndex],
           foreman,
+          picker.value(),
         ),
       );
     };
@@ -220,6 +225,7 @@ export function openInspector(
       const to: Target = edges.length === 1 && !edges[0].when ? edges[0].stage : edges;
       const values: Partial<Stage> & { to: Target } = { to };
       if (s) {
+        if (picker.changed()) values["x-studio-icon"] = picker.value() ?? null;
         if (id.input.value !== (s.displayName ?? title(name))) values.displayName = id.input.value;
         if (worker.input.value !== s.worker) values.worker = worker.input.value;
         if (

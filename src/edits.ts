@@ -20,21 +20,23 @@ export function insertStage(
   prompt: string,
   point?: ReturnType<typeof insertionPoints>[number],
   foreman = "foreman",
+  icon?: string,
 ) {
   return change(text, (doc) => {
     const base = scopePath(path);
+    const stage = { worker, prompt, ...(icon ? { "x-studio-icon": icon } : {}) };
     if (!point) {
       doc.setIn(base, {
         worker: foreman,
         start: { to: name },
-        stages: { [name]: { worker, prompt, to: "end" } },
+        stages: { [name]: { ...stage, to: "end" } },
       });
       return;
     }
     const stages = [...base, "stages"];
     const source = point.from === "start" ? [...base, "start"] : [...stages, point.from];
     doc.setIn([...source, "to", ...(point.conditional ? [point.index, "stage"] : [])], name);
-    doc.setIn([...stages, name], { worker, prompt, to: point.stage });
+    doc.setIn([...stages, name], { ...stage, to: point.stage });
     const map = doc.getIn(stages, true);
     if (isMap(map)) {
       const index = map.items.findIndex((p) => isScalar(p.key) && p.key.value === point.from);

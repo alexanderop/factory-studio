@@ -2,7 +2,8 @@ import "@fontsource-variable/inter/index.css";
 import "@fontsource/jetbrains-mono/latin-400.css";
 import "./style.css";
 import "./warp/library.css";
-import { icon, tool, type H } from "./view";
+import { installArtwork, stageArt } from "./art";
+import { art, icon, tool, type H } from "./view";
 import {
   ReadCompanion,
   gallery,
@@ -46,6 +47,7 @@ const drafts = Effect.fn("Draft.read")(function* () {
 });
 function simulation(h: H, data: Factory, run: Run, m: Model) {
   const s = describe(data, run);
+  const stage = scopeAt(data, run.path)?.stages[run.node];
   const wait = s.gate || s.choices.length > 0;
   return h.section
     .class("simulation")
@@ -67,6 +69,9 @@ function simulation(h: H, data: Factory, run: Run, m: Model) {
           h.div
             .class("eyebrow")
             .children(
+              run.node !== "start" &&
+                run.node !== "end" &&
+                art(h, stageArt(run.node, stage?.["x-studio-icon"], !!stage?.stages)),
               s.done
                 ? "Completed"
                 : s.gate
@@ -162,7 +167,7 @@ function view(h: H, m: Model) {
                 file("New factory", blank, "FilePlus2"),
                 h.button
                   .on("click", Msg.Examples())
-                  .children(icon(h, "Layers"), "Browse Warp examples"),
+                  .children(icon(h, "Library"), "Browse Warp examples"),
                 h.small("Studio starters"),
                 file("Feature delivery", feature, "GitBranch"),
                 file("Release checks", nested, "Layers"),
@@ -173,7 +178,7 @@ function view(h: H, m: Model) {
           .class("examples-button")
           .attr("aria-label", "Examples")
           .on("click", Msg.Examples())
-          .children(icon(h, "Layers"), h.span("Examples")),
+          .children(icon(h, "Library"), h.span("Examples")),
         h.a
           .class("spec-link")
           .attrs({
@@ -219,7 +224,7 @@ function view(h: H, m: Model) {
               h.button
                 .class("files-button")
                 .on("click", Msg.File({ name: example.files[0].name }))
-                .children(icon(h, "Layers"), "Files"),
+                .children(icon(h, "Folder"), "Files"),
             m.copied && h.small(m.copied),
             tool(h, m.copied === "Copied" ? "Check" : "Copy", "Copy YAML", Msg.Copy()),
             tool(h, "PanelLeft", "Hide editor", Msg.Fullscreen()),
@@ -455,6 +460,7 @@ const Studio = Html.component({
 const root = document.getElementById("app");
 if (root) {
   installIcons();
+  installArtwork();
   const initial = Effect.runSync(drafts().pipe(Effect.orElseSucceed(() => feature)));
   Layer.launch(BrowserHost.mount(Studio, { initial }, root)).pipe(Effect.runFork);
 }

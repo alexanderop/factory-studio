@@ -24,7 +24,6 @@
     "@lezer/highlight": "^1.2.5",
     "ajv": "^8.20.0",
     "effect": "4.2.1",
-    "lucide": "^1.90.0",
     "yaml": "^2.9.1"
   },
   "devDependencies": {

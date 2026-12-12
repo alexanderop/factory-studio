@@ -1,6 +1,7 @@
 import { Schema } from "effect";
 import { positionKey, positionStage, resetPositions } from "./edits";
-import { button, el, station } from "./dom";
+import { illustration, stageArt } from "./art";
+import { button, el } from "./dom";
 import { branches, scopeAt, title, validate, type Scope } from "./factory";
 import { svg } from "./icons";
 import { Msg, type Model, type Send } from "./model";
@@ -288,7 +289,7 @@ export function createCanvas(node: HTMLElement, send: Send) {
         worker.append(svg("Bot"), s.worker);
         const heading = el("span", "stage-title", label);
         text.append(heading, worker);
-        card.append(station(name), text);
+        card.append(illustration(stageArt(name, s["x-studio-icon"], !!s.stages)), text);
         if (s.gates) {
           const gate = el("span", "gate");
           gate.append(svg("LockKeyhole"), "Human gate");

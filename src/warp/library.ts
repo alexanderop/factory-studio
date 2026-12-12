@@ -1,7 +1,8 @@
 import { Command } from "@effect/ui";
 import { Effect, Schema } from "effect";
 import { type Model, Msg } from "../model";
-import { type H, icon, tool } from "../view";
+import { exampleArt } from "../art";
+import { type H, art, icon, tool } from "../view";
 import catalog from "./catalog.json";
 type Example = (typeof catalog.items)[number];
 const source =
@@ -66,7 +67,7 @@ export function gallery(h: H, m: Model) {
       h.div
         .class("dialog-head")
         .children(
-          icon(h, "Layers"),
+          icon(h, "Library"),
           h.strong("Warp examples"),
           h.span.class("count").children(String(examples.length)),
           h.div.class("grow"),
@@ -104,7 +105,7 @@ export function gallery(h: H, m: Model) {
               h.span
                 .class("example-heading")
                 .children(
-                  icon(h, item.stages ? "Workflow" : "Zap"),
+                  art(h, exampleArt[item.id] ?? "factory"),
                   h.strong(displayName(item)),
                   h.span.class("grow"),
                   icon(h, m.text === item.text ? "Check" : "ArrowRight"),
@@ -156,7 +157,7 @@ export function exampleFiles(h: H, item: Example, name: string, content: string)
       h.div
         .class("dialog-head")
         .children(
-          icon(h, "FileCode2"),
+          art(h, exampleArt[item.id] ?? "factory"),
           h.strong(displayName(item)),
           h.span.class("grow"),
           close(h),
@@ -186,7 +187,16 @@ export function overview(h: H, item: Example) {
         h.button
           .on("click", Msg.File({ name: f.name }))
           .children(
-            icon(h, kind),
+            art(
+              h,
+              kind === "Server"
+                ? "server"
+                : kind === "Zap"
+                  ? "bolt"
+                  : f.detail === "FOREMAN"
+                    ? "bot"
+                    : "terminal",
+            ),
             h.strong(f.name.split("/")[1].replace(/\.yaml$/, "")),
             h.div.class("grow"),
             h.span(f.detail.toLowerCase().replaceAll("_", " ")),
@@ -197,7 +207,7 @@ export function overview(h: H, item: Example) {
   return h.div.class("overview").children(
     h.div.class("overview-body").children(
       h.div.class("dynamic-label").children(icon(h, "Zap"), "Dynamic routing"),
-      h.h2(displayName(item)),
+      h.h2(art(h, exampleArt[item.id] ?? "factory"), displayName(item)),
       h.p(item.description),
       group("Automations", automations(item), "Zap"),
       group("Workers", workers(item), "Bot"),
@@ -211,7 +221,7 @@ export function overview(h: H, item: Example) {
         h.button
           .class("secondary")
           .on("click", Msg.File({ name: item.files[0].name }))
-          .children(icon(h, "Layers"), "Browse files"),
+          .children(icon(h, "Folder"), "Browse files"),
         link(h, source + "/" + item.id, "Full example"),
       ),
     ),
