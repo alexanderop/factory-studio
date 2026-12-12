@@ -259,6 +259,7 @@ export function createCanvas(node: HTMLElement, send: Send) {
   function render() {
     nodes.replaceChildren();
     if (!scope) {
+      redraw();
       const blank = el("div", "empty");
       blank.append(
         svg("Workflow"),

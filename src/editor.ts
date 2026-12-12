@@ -1,4 +1,5 @@
 import { EditorView, lineNumbers, keymap, Decoration, highlightActiveLine } from "@codemirror/view";
+import { startCompletion } from "@codemirror/autocomplete";
 import { EditorState, StateEffect, StateField } from "@codemirror/state";
 import { syntaxHighlighting, HighlightStyle, indentUnit, foldGutter } from "@codemirror/language";
 import { defaultKeymap, indentWithTab } from "@codemirror/commands";
@@ -59,6 +60,7 @@ export function createEditor(parent: HTMLElement, send: Send) {
         EditorView.lineWrapping,
         yaml(),
         factoryLanguage,
+        EditorState.allowMultipleSelections.of(true),
         syntaxHighlighting(highlight),
         marks,
         highlightActiveLine(),
@@ -89,9 +91,20 @@ export function createEditor(parent: HTMLElement, send: Send) {
     }),
   });
   let last = -1;
+  let lastCompletion = 0;
   let previous: string | undefined;
   return {
-    update: ({ text, line, revision }: { text: string; line: number; revision: number }) => {
+    update: ({
+      text,
+      line,
+      revision,
+      completeRequest,
+    }: {
+      text: string;
+      line: number;
+      revision: number;
+      completeRequest: number;
+    }) => {
       if (previous !== undefined && previous !== text) {
         try {
           localStorage.setItem(draftKey, text);
@@ -104,6 +117,11 @@ export function createEditor(parent: HTMLElement, send: Send) {
       try {
         if (text !== editor.state.doc.toString())
           editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: text } });
+        if (lastCompletion !== completeRequest) {
+          lastCompletion = completeRequest;
+          editor.focus();
+          startCompletion(editor);
+        }
         if (last !== revision) {
           const doc = editor.state.doc;
           const effects: StateEffect<unknown>[] = [markLine.of(line)];

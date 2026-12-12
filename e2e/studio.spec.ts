@@ -292,8 +292,22 @@ test("pasted flow YAML shows type, default and enum help even while editing", as
   await expect(tip).toContainText("Unknown");
 });
 
-test.describe("touchscreen field help", () => {
+test.describe("touchscreen YAML tools", () => {
   test.use({ hasTouch: true });
+  test("autocomplete works from the toolbar without a keyboard shortcut", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.getByRole("button", { name: "YAML", exact: true }).tap();
+    const editor = page.getByRole("textbox", { name: "Factory YAML" });
+    await editor.focus();
+    await page.keyboard.press("ControlOrMeta+a");
+    await page.keyboard.press("Backspace");
+    await page.getByRole("button", { name: /Autocomplete/ }).tap();
+    const starter = page.getByRole("option", { name: /Starter YAML/ });
+    await expect(starter).toBeInViewport({ ratio: 1 });
+    await starter.tap();
+    await expect(page.getByText("Valid YAML")).toBeVisible();
+    await expect(editor).toContainText("name: My factory");
+  });
   test("tap a field to read its rules on a narrow screen", async ({ page }) => {
     await page.setViewportSize({ width: 393, height: 852 });
     await page.getByRole("button", { name: "YAML", exact: true }).tap();
@@ -371,4 +385,69 @@ test("open documentation and switch sections on mobile and tablet", async ({ pag
       .getByRole("button", { name: width === 393 ? "YAML" : "Blueprint", exact: true })
       .click();
   }
+});
+
+test("autocomplete inserts a starter and linked blueprint fields and updates the canvas", async ({
+  page,
+}) => {
+  const editor = page.getByRole("textbox", { name: "Factory YAML" });
+  const keys = page.keyboard;
+  await editor.focus();
+  await keys.press("ControlOrMeta+a");
+  await keys.type("fac");
+  await expect(page.getByRole("option", { name: /factory.*Starter YAML/i })).toBeVisible();
+  await keys.press("Tab");
+  await expect(page.getByText("Valid YAML")).toBeVisible();
+  await expect(page.getByText("No blueprint yet")).toBeVisible();
+  await expect(page.getByText("Quick fix", { exact: true })).toHaveCount(0);
+  await keys.type("Release");
+  await keys.press("Tab");
+  await keys.press("Tab");
+  await keys.type("blu");
+  await expect(page.getByRole("option", { name: /blueprint/ })).toBeVisible();
+  await keys.press("Enter");
+  await keys.type("compile");
+  await keys.press("Tab");
+  await keys.type("compiler");
+  await keys.press("Tab");
+  await keys.type("Build the app.");
+  await expect(editor).toContainText("to: compile");
+  await expect(editor).toContainText("name: Release");
+  await expect(page.getByText("Valid YAML")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Edit Compile" })).toContainText("compiler");
+  await page.getByRole("button", { name: "Play simulation" }).click();
+  await expect(page.getByRole("region", { name: "Simulation" })).toContainText("Build the app.");
+});
+test("autocomplete supports manual invocation, field help, quoted versions, and scoped destinations", async ({
+  page,
+}) => {
+  const editor = page.getByRole("textbox", { name: "Factory YAML" });
+  const keys = page.keyboard;
+  await editor.focus();
+  await keys.press("ControlOrMeta+a");
+  await keys.press("Backspace");
+  await keys.press("Control+Space");
+  await expect(page.getByRole("option", { name: /schemaVersion/ })).toBeVisible();
+  await keys.press("Escape");
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+  await page.getByRole("button", { name: /Autocomplete/ }).click();
+  await keys.type("sch");
+  await expect(page.getByText(/Use "0.1" in quotes/)).toBeVisible();
+  await keys.press("Enter");
+  await page.getByRole("option", { name: /Open Factory/ }).click();
+  await expect(editor).toContainText('schemaVersion: "0.1"');
+  await keys.press("ControlOrMeta+a");
+  await keys.insertText(feature.replace("to: triage", "to: "));
+  await editor.getByText("to", { exact: true }).first().click();
+  await keys.press("End");
+  await keys.press("Control+Space");
+  await expect(page.getByRole("option", { name: /triage/ })).toBeVisible();
+  await expect(page.getByRole("option", { name: /Finish scope/ })).toHaveCount(0);
+  await keys.type("tri");
+  await expect(page.getByRole("option")).toHaveCount(1);
+  await keys.press("Tab");
+  await expect(page.getByText("Valid YAML")).toBeVisible();
+  await expect(editor).toContainText("to: triage");
+  await keys.press("ControlOrMeta+z");
+  await expect(editor).not.toContainText("to: triage");
 });

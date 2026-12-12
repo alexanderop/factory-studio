@@ -1,3 +1,4 @@
+import { acceptCompletion, autocompletion } from "@codemirror/autocomplete";
 import { Prec, StateField, type EditorState } from "@codemirror/state";
 import {
   activateHover,
@@ -10,6 +11,7 @@ import {
 } from "@codemirror/view";
 import { el } from "../dom";
 import { svg, type Icon } from "../icons";
+import { completeYaml } from "./completion";
 import { tokensFor, type Help } from "./tokens";
 import "./help.css";
 
@@ -107,12 +109,32 @@ function open(view: EditorView, pos: number) {
     until: (tr) => tr.docChanged || !!tr.selection || tr.isUserEvent("blur"),
   });
 }
+const suggestionIcons: Record<string, Icon> = {
+  snippet: "Wand",
+  reference: "GitBranch",
+  property: "FileCode2",
+  variable: "Layers",
+};
 export const factoryLanguage = [
   Prec.highest(index),
+  autocompletion({
+    override: [(ctx) => completeYaml(ctx.state.doc.toString(), ctx.pos, ctx.explicit)],
+    icons: false,
+    addToOptions: [
+      {
+        position: 20,
+        render: ({ type }) => svg(suggestionIcons[type ?? ""] ?? "Zap"),
+      },
+    ],
+    activateOnTypingDelay: 85,
+    interactionDelay: 0,
+    activateOnCompletion: (c) => typeof c.apply === "string" && c.apply.endsWith(": "),
+  }),
+  Prec.highest(keymap.of([{ key: "Tab", run: acceptCompletion }])),
   hover,
   EditorView.contentAttributes.of({
     "aria-description":
-      "Hover over a field or press F1 for help. Press F12 on a transition target to go to its stage.",
+      "Press Ctrl+Space for suggestions. Hover over a field or press F1 for help. Press F12 on a transition target to go to its stage.",
   }),
   keymap.of([
     {

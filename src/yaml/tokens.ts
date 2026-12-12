@@ -1,4 +1,4 @@
-import { isMap, isNode, isScalar, isSeq, isAlias } from "yaml";
+import { isMap, isNode, isScalar, isSeq, isAlias, type YAMLMap, type Scalar } from "yaml";
 import { factorySource } from "../factory";
 import {
   constraint,
@@ -39,7 +39,10 @@ export type FieldContext = {
   entry: boolean;
   extension: boolean;
 };
-type Context = FieldContext & { scope: Map<string, { line: number; pos: number }> };
+export type Context = FieldContext & {
+  owners: string[];
+  scope: Map<string, { line: number; pos: number }>;
+};
 const dynamicNames: Record<string, Status> = {
   stages: "Stage",
   gates: "Gate",
@@ -182,8 +185,6 @@ function keyKind(help: Help, root: boolean) {
 }
 export function tokensFor(text: string): Token[] {
   const tokens: Token[] = [];
-  const { doc, counter } = factorySource(text);
-  const warp = doc.get("schemaVersion") === "v1alpha1";
   function add(node: unknown, kind: string, help: Help) {
     if (!isNode(node) || !node.range) return;
     const [from, end] = node.range;
@@ -199,6 +200,19 @@ export function tokensFor(text: string): Token[] {
     }
     if (to > from) tokens.push({ from, to, kind, help });
   }
+  visitFactory(factorySource(text), { add });
+  return tokens;
+}
+
+type Visitor = {
+  add?: (node: unknown, kind: string, help: Help) => void;
+  key?: (key: Scalar, map: YAMLMap, schema: Schema, ctx: Context) => void;
+  value?: (value: Scalar, schema: Schema, ctx: Context) => void;
+};
+
+// Highlighting, hover and completion must agree on field roles and nested scopes.
+export function visitFactory({ doc, counter }: ReturnType<typeof factorySource>, visitor: Visitor) {
+  const warp = doc.get("schemaVersion") === "v1alpha1";
   function visit(node: unknown, schema: Schema, ctx: Context, help?: Help) {
     if (isMap(node)) {
       const parent = variant(schema, "object");
@@ -221,11 +235,23 @@ export function tokensFor(text: string): Token[] {
         const path = ctx.path ? ctx.path + "." + name : name;
         const child = fieldHelp(ctx, parent, name, path);
         const role = refName(child.schema) ?? "";
-        add(key, keyKind(child.help, !ctx.path), child.help);
+        visitor.key?.(key, node, parent, ctx);
+        visitor.add?.(key, keyKind(child.help, !ctx.path), child.help);
         visit(
           value,
           child.schema,
           {
+            // Leaf stages may run inline with their immediate owner. A nested
+            // workflow must always pick a different worker from its ancestors.
+            owners:
+              role === "blueprintStages" && typeof node.get("worker") === "string"
+                ? [...ctx.owners, String(node.get("worker"))]
+                : ctx.role === "blueprintStage" &&
+                    name === "worker" &&
+                    !node.has("stages") &&
+                    !node.has("start")
+                  ? ctx.owners.slice(0, -1)
+                  : ctx.owners,
             field: name,
             path,
             role,
@@ -259,8 +285,13 @@ export function tokensFor(text: string): Token[] {
         );
       });
     } else if (help && isAlias(node)) {
-      add(node, "alias", { ...help, detail: "YAML alias · reuses the value of &" + node.source });
+      visitor.add?.(node, "alias", {
+        ...help,
+        detail: "YAML alias · reuses the value of &" + node.source,
+      });
     } else if (help && isScalar(node)) {
+      if (help.status !== "Entry") visitor.value?.(node, schema, ctx);
+      if (!visitor.add) return;
       const kind =
         help.status === "Entry" && typeof node.value === "string"
           ? "string"
@@ -278,7 +309,7 @@ export function tokensFor(text: string): Token[] {
             ? "The start of a scope cannot target end."
             : "Finishes the current scope and returns to its parent, if present.",
         };
-      add(node, kind, info);
+      visitor.add(node, kind, info);
     }
   }
   visit(doc.contents, rootSchema(warp), {
@@ -288,6 +319,6 @@ export function tokensFor(text: string): Token[] {
     entry: false,
     extension: false,
     scope: new Map(),
+    owners: [],
   });
-  return tokens;
 }

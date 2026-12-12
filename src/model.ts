@@ -21,6 +21,7 @@ export const Model = Schema.Struct({
   filter: Schema.String,
   errors: Schema.Boolean,
   addRequest: Schema.Number,
+  completeRequest: Schema.Number,
   line: Schema.Number,
   revision: Schema.Number,
   mobileCanvas: Schema.Boolean,
@@ -57,6 +58,7 @@ export const Msg = UiSchema.TaggedEnum({
   TogglePanel: {},
   Fullscreen: {},
   Copy: {},
+  Complete: {},
   Copied: { label: Schema.String },
   Download: {},
 });

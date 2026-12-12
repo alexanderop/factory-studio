@@ -22,7 +22,14 @@ function attach<A>(
 }
 export const Editor = Mount.makeStream(
   "Editor",
-  { args: { text: Schema.String, line: Schema.Number, revision: Schema.Number } },
+  {
+    args: {
+      text: Schema.String,
+      line: Schema.Number,
+      revision: Schema.Number,
+      completeRequest: Schema.Number,
+    },
+  },
   (node: HTMLElement, _, changes) => attach(node, changes, createEditor),
 );
 export const Canvas = Mount.makeStream(

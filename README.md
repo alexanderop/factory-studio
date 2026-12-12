@@ -13,6 +13,7 @@ Open **Spec** for a guided release notes workflow. Try requesting a revision and
 ## Try a factory
 
 - Select all in the YAML editor and paste a complete `factory.yaml`. Choose a validation message to jump to the line. During an invalid edit the last working diagram remains visible.
+- Start typing a field or press **Ctrl+Space** (or the wand beside **factory.yaml**) for suggestions. Choose with **↑** and **↓**, accept with **Enter** or **Tab**, and dismiss with **Esc**. Transition targets come from the current workflow. In an empty editor, type `factory` for a starter, then try `blueprint` at the root. **Tab** moves through snippet fields.
 - Hover over a key or value in the YAML, tap it on a touchscreen or press **F1** at the cursor. The help card shows the field path, expected type and rules for this location. Press **Esc** to dismiss it.
 - Stage names and their transition targets share an amber highlight. Choose **Go to line** on a target or press **F12** to jump to the stage in the same scope. Pink marks route conditions and gate names. Unknown fields have a red underline.
 - Click a stage to edit its worker, prompt, transitions or gates. Click Start to edit entry transitions. Hover over a connection and click + to insert a stage, or choose **Add stage** and select a transition. A nested stage has an **Open nested workflow** action.

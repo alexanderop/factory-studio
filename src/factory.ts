@@ -113,7 +113,7 @@ export const warpSchema = {
 const checkWarp = ajv.compile<Factory>(warpSchema);
 
 // Validation and editor help share the same source offsets, including on incomplete documents.
-function parseSource(text: string) {
+export function parseSource(text: string) {
   const counter = new LineCounter();
   const doc = parseDocument(text, { lineCounter: counter, prettyErrors: false });
   return { text, doc, counter };

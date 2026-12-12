@@ -230,12 +230,20 @@ function view(h: H, m: Model) {
                 .on("click", Msg.File({ name: example.files[0].name }))
                 .children(icon(h, "Folder"), "Files"),
             m.copied && h.small(m.copied),
+            tool(h, "Wand", "Autocomplete (Ctrl+Space)", Msg.Complete()),
             tool(h, m.copied === "Copied" ? "Check" : "Copy", "Copy YAML", Msg.Copy()),
             tool(h, "PanelLeft", "Hide editor", Msg.Fullscreen()),
           ),
           h.div
             .class("editor")
-            .onMount(Editor({ text: m.text, line: m.line, revision: m.revision })),
+            .onMount(
+              Editor({
+                text: m.text,
+                line: m.line,
+                revision: m.revision,
+                completeRequest: m.completeRequest,
+              }),
+            ),
           data && run && simulation(h, data, run, m),
           h.div.class("validation", !!issues.length && "invalid").children(
             h.button
@@ -338,6 +346,7 @@ const Studio = Html.component({
     filter: "All",
     errors: !validate(initial).data,
     addRequest: 0,
+    completeRequest: 0,
     line: 0,
     revision: 0,
     mobileCanvas: true,
@@ -407,6 +416,7 @@ const Studio = Html.component({
     Errors: ($) => $.evolve({ errors: !$.model.errors }),
     TogglePanel: ($) => $.evolve({ mobileCanvas: !$.model.mobileCanvas }),
     Fullscreen: ($) => $.evolve({ fullscreen: !$.model.fullscreen }),
+    Complete: ($) => $.evolve({ completeRequest: $.model.completeRequest + 1 }),
     AddStage: ($) => $.evolve({ addRequest: $.model.addRequest + 1 }),
     Line: ($, { line }) => $.evolve({ line, revision: $.model.revision + 1 }),
     OpenScope: ($, { scope }) => $.evolve({ scope, line: 0 }),
