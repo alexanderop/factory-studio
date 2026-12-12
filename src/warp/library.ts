@@ -4,12 +4,24 @@ import { type Model, Msg } from "../model";
 import { exampleArt } from "../art";
 import { type H, art, icon, tool } from "../view";
 import catalog from "./catalog.json";
+import sketchcastYaml from "../examples/sketchcast.yaml?raw";
 type Example = (typeof catalog.items)[number];
 const source =
   "https://github.com/warpdotdev/warp-factory-examples/tree/" + catalog.revision + "/examples";
-const examples = catalog.items;
-export const findExample = (name: string) => examples.find((item) => item.name === name);
+// Keep Studio examples separate from the generated Warp catalog and companion files.
+export const sketchcast: Example = {
+  id: "sketchcast",
+  name: "sketchcast",
+  description:
+    "Turn a GitHub issue into a pull request with a proof video. Compare the bug fix, feature and refactoring playbooks.",
+  stages: 18,
+  text: sketchcastYaml,
+  files: [],
+};
+const examples = [sketchcast, ...catalog.items];
+export const findExample = (name: string) => catalog.items.find((item) => item.name === name);
 const names: Record<string, string> = {
+  sketchcast: "Sketchcast",
   "sdlc-issue-to-pr": "SDLC issue to PR",
   "warp-default-blueprint": "Warp default blueprint",
   "product-change-implementation": "Product change implementation",
@@ -49,6 +61,7 @@ export function gallery(h: H, m: Model) {
       displayName(item),
       item.id,
       item.description,
+      item === sketchcast ? "Open Factory Spec 0.1 bug-fix rework" : "",
       ...item.files.map((f) => f.name + " " + f.detail),
     ]
       .join(" ")
@@ -61,14 +74,14 @@ export function gallery(h: H, m: Model) {
   return h.dialog
     .modal(true)
     .class("library")
-    .attr("aria-label", "Warp examples")
+    .attr("aria-label", "Factory examples")
     .on("cancel", Msg.CloseLibrary())
     .children(
       h.div
         .class("dialog-head")
         .children(
           icon(h, "Library"),
-          h.strong("Warp examples"),
+          h.strong("Factory examples"),
           h.span.class("count").children(String(examples.length)),
           h.div.class("grow"),
           close(h),
@@ -116,7 +129,9 @@ export function gallery(h: H, m: Model) {
                 .children(
                   h.span(item.stages ? plural(item.stages, "stage") : "Dynamic"),
                   " · ",
-                  plural(workers(item).length, "worker"),
+                  item === sketchcast
+                    ? "3 playbooks · Open Factory Spec 0.1"
+                    : plural(workers(item).length, "worker"),
                   automations(item).length > 0 &&
                     " · " + plural(automations(item).length, "automation"),
                 ),
@@ -127,7 +142,7 @@ export function gallery(h: H, m: Model) {
         .class("library-footer")
         .children(
           h.span("Opens an editable copy. Undo returns to your previous YAML."),
-          link(h, source, "View on GitHub"),
+          link(h, source, "Warp examples on GitHub"),
         ),
     );
 }

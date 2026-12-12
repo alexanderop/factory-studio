@@ -1,0 +1,188 @@
+.parallel .stage {
+  border-radius: 10px;
+  padding: 0 10px;
+  gap: 9px;
+}
+.parallel .stage .art {
+  width: 35px;
+  height: 35px;
+}
+.parallel .stage-title {
+  font-size: 15px;
+  letter-spacing: -0.22px;
+}
+.parallel .stage-info {
+  gap: 3px;
+}
+.parallel .stage .worker {
+  font-size: 12px;
+  display: block;
+}
+.parallel .worker .icon {
+  width: 13px;
+  height: 13px;
+  display: inline;
+  margin-right: 4px;
+  vertical-align: -2px;
+}
+.parallel .stage .i-Ellipsis {
+  display: none;
+}
+.parallel .terminal {
+  font-size: 13px;
+}
+.parallel .gate {
+  font-size: 0;
+  gap: 0;
+}
+.parallel .stage.destination {
+  border-color: #beb4ff;
+  box-shadow: 0 0 0 3px #a090ff44;
+}
+.lane {
+  position: absolute;
+  border: 1px solid color-mix(in srgb, var(--accent) 25%, #151519);
+  background: linear-gradient(color-mix(in srgb, var(--accent) 8%, #121216) 0%, #17171bec 65%);
+  border-radius: 16px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+}
+.lane-title {
+  color: var(--accent);
+  margin-top: 5px;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  max-width: 80%;
+  z-index: 1;
+  background: color-mix(in srgb, var(--accent) 8%, #121216);
+}
+.lane .lane-title:hover:not(:disabled) {
+  background: #2c2c37;
+}
+.lane-title:before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.lane-title span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lane-title .icon {
+  width: 13px;
+  opacity: 0.8;
+}
+.lane .previous,
+.lane .next {
+  position: absolute;
+  top: 6px;
+  color: var(--accent);
+}
+.lane .previous {
+  left: 8px;
+  transform: rotate(180deg);
+}
+.lane .next {
+  right: 8px;
+}
+.route-caption {
+  position: absolute;
+  transform: translateY(-50%);
+  font-size: 11px;
+  color: #ababbb;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 96px;
+  white-space: nowrap;
+}
+.route-badges {
+  position: absolute;
+  transform: translate(-100%, -50%);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  align-items: end;
+  max-height: 46px;
+  overflow: auto;
+}
+.route-badge {
+  flex-shrink: 0;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 5px;
+  gap: 4px;
+  font-size: 11px;
+  max-width: 82px;
+  background: #243043;
+  color: #91caff;
+}
+.route-badge span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.route-badge .icon {
+  width: 12px;
+  height: 12px;
+}
+.route-badge.exit {
+  background: #38252e;
+  color: #fa9cae;
+}
+.route-badge.return {
+  background: #382e23;
+  color: #f5bd7c;
+}
+.route-badge.live {
+  outline: 1px solid #baadff;
+  color: #ddd4ff;
+  background: #483a75;
+}
+.route-hint {
+  position: absolute;
+  max-width: min(360px, calc(100% - 16px));
+  padding: 7px 10px;
+  border-radius: 7px;
+  border: 1px solid #474751;
+  color: #eeeef5;
+  background: #26262e;
+  font-size: 12px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  box-shadow: 0 4px 12px #0006;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.route-badge.wide {
+  max-width: 142px;
+}
+.parallel .insert {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+}
+.parallel .insert .icon {
+  width: 14px;
+  height: 14px;
+}
+.parallel .stage:has(.i-CircleCheck) .i-CircleCheck {
+  position: absolute;
+  left: -5px;
+  top: -5px;
+  background: #1b2926;
+  border-radius: 50%;
+}
+
+.parallel .route-badge:focus-visible {
+  outline-offset: -2px;
+}
+.parallel.readonly .route-badge,
+.parallel.pan .route-badge {
+  cursor: help;
+}

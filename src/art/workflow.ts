@@ -153,6 +153,17 @@ const layers =
   group("translate(0 11)", tilt(-4, box(11, 6, 41, 38, 5, "purple", "#dfcfff"))) +
   tilt(6, sheet("purple", bars));
 export const workflowArt = {
+  clapperboard:
+    box(6, 23, 52, 36, 6, "purple", "#dac9ff", 1.3) +
+    box(6, 21, 52, 10, 2, "ink", "#e1dcff") +
+    path("M11 22h8l6 8h-8ZM27 22h8l6 8h-8ZM43 22h8l6 8h-8Z", "paper") +
+    group(
+      "rotate(-16 6 22)",
+      box(6, 12, 52, 10, 2, "ink", "#e1dcff") +
+        path("M17 13h8l-6 8h-8ZM33 13h8l-6 8h-8ZM49 13h8l-6 8h-8Z", "paper"),
+    ) +
+    path("M26 37Q26 35 28 36L42 44Q44 45 42 46L28 54Q26 55 26 53Z", "paper") +
+    spark(52, 42, 7, "#ffdc84"),
   inbox,
   plan,
   terminal,

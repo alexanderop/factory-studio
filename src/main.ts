@@ -7,6 +7,7 @@ import { installArtwork, stageArt } from "./art";
 import { art, icon, tool, type H } from "./view";
 import {
   ReadCompanion,
+  sketchcast,
   gallery,
   exampleFiles,
   overview,
@@ -17,6 +18,8 @@ import { BrowserHost, Html, HtmlSubscription } from "@effect/ui/html";
 import { Command, Subscription } from "@effect/ui";
 import { Effect, Layer, Schema, Stream } from "effect";
 import { draftKey } from "./editor";
+import { isShare, readShare } from "./share";
+import { PrepareLink, shareDialog } from "./shareView";
 import { Model, Msg, updated } from "./model";
 import { advance, describe, start, type Run } from "./simulation";
 import { Canvas, Editor } from "./mounts";
@@ -132,6 +135,7 @@ function view(h: H, m: Model) {
   const run = m.run;
   const warp = data?.schemaVersion === "v1alpha1";
   const example = warp ? findExample(data.name) : undefined;
+  const project = data?.name === sketchcast.name ? sketchcast : example;
   const dynamic = example && !data?.blueprint;
   const detail = data && run ? describe(data, run) : null;
   const blocked = !!detail?.gate || !!detail?.choices.length;
@@ -157,7 +161,7 @@ function view(h: H, m: Model) {
             .attr("aria-expanded", String(m.menu))
             .on("click", Msg.Menu())
             .children(
-              h.span(example ? displayName(example) : (data?.name ?? "Draft")),
+              h.span(project ? displayName(project) : (data?.name ?? "Draft")),
               icon(h, "ChevronDown"),
             ),
           m.menu && h.div.class("backdrop").on("click", Msg.Menu()),
@@ -168,10 +172,11 @@ function view(h: H, m: Model) {
                 file("New factory", blank, "FilePlus2"),
                 h.button
                   .on("click", Msg.Examples())
-                  .children(icon(h, "Library"), "Browse Warp examples"),
+                  .children(icon(h, "Library"), "Browse examples"),
                 h.small("Studio starters"),
                 file("Feature delivery", feature, "GitBranch"),
                 file("Release checks", nested, "Layers"),
+                file(displayName(sketchcast), sketchcast.text, "Workflow"),
               ),
         ),
         h.div.class("grow"),
@@ -193,6 +198,11 @@ function view(h: H, m: Model) {
             icon(h, m.mobileCanvas ? "FileCode2" : "Workflow"),
             m.mobileCanvas ? "YAML" : "Blueprint",
           ),
+        h.button
+          .class("secondary", "share-button")
+          .attrs({ "aria-label": "Share factory", title: "Share factory" })
+          .on("click", Msg.Share())
+          .children(icon(h, "Link"), h.span("Share")),
         h.button
           .class("secondary", "export")
           .attr("aria-label", "Export YAML")
@@ -218,6 +228,21 @@ function view(h: H, m: Model) {
             !run && h.span.class("wide").children(" simulation"),
           ),
       ),
+      (m.shared || m.brokenLink) &&
+        h.div
+          .class("share-banner", m.brokenLink && "broken")
+          .attr("role", m.brokenLink ? "alert" : "status")
+          .children(
+            icon(h, m.brokenLink ? "CircleAlert" : "Link"),
+            h.span(
+              m.brokenLink
+                ? "This link couldn’t be opened. Showing your local draft."
+                : "Shared snapshot · Edits stay in this tab until reload.",
+            ),
+            h.a
+              .attrs({ href: location.pathname, target: "_blank", rel: "noopener" })
+              .children(m.brokenLink ? "Open Studio" : "My draft", icon(h, "ArrowUpRight")),
+          ),
       h.div.class("workspace").children(
         h.section.class("source").children(
           h.div.class("bar").children(
@@ -234,16 +259,15 @@ function view(h: H, m: Model) {
             tool(h, m.copied === "Copied" ? "Check" : "Copy", "Copy YAML", Msg.Copy()),
             tool(h, "PanelLeft", "Hide editor", Msg.Fullscreen()),
           ),
-          h.div
-            .class("editor")
-            .onMount(
-              Editor({
-                text: m.text,
-                line: m.line,
-                revision: m.revision,
-                completeRequest: m.completeRequest,
-              }),
-            ),
+          h.div.class("editor").onMount(
+            Editor({
+              text: m.text,
+              shared: m.shared,
+              line: m.line,
+              revision: m.revision,
+              completeRequest: m.completeRequest,
+            }),
+          ),
           data && run && simulation(h, data, run, m),
           h.div.class("validation", !!issues.length && "invalid").children(
             h.button
@@ -306,6 +330,7 @@ function view(h: H, m: Model) {
           !data && h.span.class("warning").children("Fix YAML to update the canvas"),
         ),
       ),
+      m.share && shareDialog(h, m),
       m.gallery && gallery(h, m),
       m.guide && guide(h, m.guide, m.copied),
       example && m.file && exampleFiles(h, example, m.file, m.fileBody),
@@ -325,13 +350,20 @@ function move(m: Model, answer?: string) {
 }
 const Studio = Html.component({
   name: "Studio",
-  props: Schema.Struct({ initial: Schema.String }),
+  props: Schema.Struct({
+    initial: Schema.String,
+    shared: Schema.Boolean,
+    brokenLink: Schema.Boolean,
+  }),
   model: Model,
   message: Msg,
 }).make({
-  init: ({ props: { initial } }) => ({
+  init: ({ props: { initial, shared, brokenLink } }) => ({
+    shared,
+    brokenLink,
+    share: null,
     text: initial,
-    visible: validate(initial).data ? initial : feature,
+    visible: shared || validate(initial).data ? initial : feature,
     past: [],
     future: [],
     run: null,
@@ -436,6 +468,12 @@ const Studio = Html.component({
     Answer: ($, { answer }) => $.evolve(move($.model, answer)),
     Stop: ($) => $.evolve(withRun($.model, null)),
     Speed: ($) => $.evolve({ speed: $.model.speed === 1 ? 2 : $.model.speed === 2 ? 0.5 : 1 }),
+    Share: ($) =>
+      $.evolve({ copied: "", menu: false }).run(PrepareLink.make({ text: $.model.text })),
+    ShareReady: ($, { link, error }) => $.evolve({ share: { link, error } }),
+    CloseShare: ($) => $.evolve({ share: null, copied: "" }),
+    CopyLink: ($) =>
+      $.model.share?.link ? $.run(Copy.make({ text: $.model.share.link })) : $.model,
     Copy: ($) => $.run(Copy.make({ text: $.model.text })),
     Copied: ($, { label }) => $.evolve({ copied: label }),
     Download: ($) => $.run(Download.make({ text: $.model.text })),
@@ -448,6 +486,7 @@ const Studio = Html.component({
         !d.done &&
         !d.choices.length &&
         !d.gate &&
+        !m.share &&
         !m.guide &&
         !m.gallery &&
         !m.file &&
@@ -463,23 +502,42 @@ const Studio = Html.component({
         HtmlSubscription.shortcuts([
           {
             key: "Escape",
-            message: m.menu
-              ? Msg.Menu()
-              : m.run
-                ? Msg.Stop()
-                : m.fullscreen
-                  ? Msg.Fullscreen()
-                  : Msg.OpenScope({ scope: m.scope.slice(0, -1) }),
+            message: m.share
+              ? Msg.CloseShare()
+              : m.menu
+                ? Msg.Menu()
+                : m.run
+                  ? Msg.Stop()
+                  : m.fullscreen
+                    ? Msg.Fullscreen()
+                    : Msg.OpenScope({ scope: m.scope.slice(0, -1) }),
           },
         ]),
     ];
   },
   view,
 });
+const startup = Effect.fn("Studio.open")(function* (hash: string) {
+  const local = drafts().pipe(Effect.orElseSucceed(() => feature));
+  if (isShare(hash)) {
+    const snapshot = yield* Effect.tryPromise(() => readShare(hash)).pipe(
+      Effect.orElseSucceed(() => null),
+    );
+    if (snapshot !== null) return { initial: snapshot, shared: true, brokenLink: false };
+    return { initial: yield* local, shared: false, brokenLink: true };
+  }
+  return { initial: yield* local, shared: false, brokenLink: false };
+});
 const root = document.getElementById("app");
 if (root) {
   installIcons();
   installArtwork();
-  const initial = Effect.runSync(drafts().pipe(Effect.orElseSucceed(() => feature)));
-  Layer.launch(BrowserHost.mount(Studio, { initial }, root)).pipe(Effect.runFork);
+  // Pasting another snapshot URL into the current tab only changes the fragment.
+  window.addEventListener("hashchange", (event) => {
+    if (isShare(location.hash) || isShare(new URL(event.oldURL).hash)) location.reload();
+  });
+  startup(location.hash).pipe(
+    Effect.flatMap((props) => Layer.launch(BrowserHost.mount(Studio, props, root))),
+    Effect.runFork,
+  );
 }

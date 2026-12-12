@@ -301,6 +301,19 @@
   }
 }
 @media (max-width: 450px) {
+  .library .dialog-head {
+    padding: 12px;
+    gap: 7px;
+    font-size: 15px;
+  }
+  .library:not(.file-viewer) .library-footer {
+    flex-direction: column;
+    text-align: center;
+    gap: 2px;
+  }
+  .library:not(.file-viewer) .library-footer a {
+    height: 26px;
+  }
   .filters {
     padding: 12px;
   }

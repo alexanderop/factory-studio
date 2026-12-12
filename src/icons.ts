@@ -2,6 +2,9 @@
 // foreground color so focus, selection and disabled states stay consistent.
 type Glyph = { line?: string; solid?: string; tint?: string };
 const glyphs = {
+  Link: {
+    line: "M9.5 14.5l5-5M10 6l2-2a5.65 5.65 0 0 1 8 8l-3 3a5.65 5.65 0 0 1-7.5.45M14 18l-2 2a5.65 5.65 0 0 1-8-8l3-3a5.65 5.65 0 0 1 7.5-.45",
+  },
   ArrowUpRight: { line: "M5 19 18.5 5.5M7 5.5h11.5V17" },
   ArrowRight: { line: "M3 12h17m-7-7 7 7-7 7" },
   BookOpen: {

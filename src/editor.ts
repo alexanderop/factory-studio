@@ -96,16 +96,18 @@ export function createEditor(parent: HTMLElement, send: Send) {
   return {
     update: ({
       text,
+      shared,
       line,
       revision,
       completeRequest,
     }: {
       text: string;
+      shared: boolean;
       line: number;
       revision: number;
       completeRequest: number;
     }) => {
-      if (previous !== undefined && previous !== text) {
+      if (!shared && previous !== undefined && previous !== text) {
         try {
           localStorage.setItem(draftKey, text);
         } catch {

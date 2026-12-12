@@ -1170,3 +1170,105 @@ textarea {
   width: 33px;
   height: 33px;
 }
+
+.share-dialog .dialog-head .icon,
+.share-banner > .icon {
+  color: var(--violet);
+}
+.share-dialog .fields {
+  font-size: 13px;
+  line-height: 1.55;
+  color: #c6c6d1;
+  gap: 14px;
+}
+.link-row,
+.share-warning,
+.share-banner {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.link-row input {
+  min-width: 0;
+  flex: 1;
+  font: 12px var(--mono);
+  color: #e4e3ef;
+}
+.share-dialog [role="status"] {
+  color: #b6abff;
+  font-size: 12px;
+}
+.share-dialog [role="status"]:empty {
+  display: none;
+}
+.share-warning {
+  align-items: start;
+  color: #b5b4c1;
+  font-size: 12px;
+}
+.share-warning .icon {
+  margin-top: 2px;
+  color: #edbb80;
+}
+.share-banner {
+  flex: none;
+  font-size: 12px;
+  line-height: 1.45;
+  background: #211e32;
+  color: #d5ceff;
+  padding: 4px 14px;
+  border-bottom: 1px solid #403958;
+  justify-content: center;
+}
+.share-banner.broken {
+  background: #302320;
+  color: #ffccaa;
+}
+.share-banner a {
+  white-space: nowrap;
+  gap: 4px;
+  font-size: 12px;
+  color: inherit;
+  background: #ffffff0b;
+  height: 26px;
+}
+.share-banner a .icon {
+  width: 13px;
+  height: 13px;
+}
+@media (max-width: 1000px) {
+  .share-button span {
+    display: none;
+  }
+  .share-button {
+    padding: 0 8px;
+  }
+}
+@media (max-width: 460px) {
+  header {
+    gap: 3px;
+    padding: 0 8px;
+  }
+  header .examples-button,
+  header .spec-link,
+  header .mobile-toggle,
+  header .share-button,
+  header .export {
+    padding: 0;
+    width: 30px;
+  }
+  .share-banner {
+    padding: 5px 9px;
+    gap: 5px;
+    font-size: 11px;
+  }
+}
+@media (max-width: 360px) {
+  header .brand {
+    display: none;
+  }
+  .project-name {
+    padding: 0 2px;
+    gap: 2px;
+  }
+}

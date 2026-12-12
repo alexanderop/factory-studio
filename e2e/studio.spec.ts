@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { feature } from "../src/examples";
+import { artKeys } from "../src/art";
 test.beforeEach(async ({ page }) => {
   page.on("pageerror", (error) => {
     throw error;
@@ -133,21 +134,21 @@ test("mobile switches from blueprint to editing and plays a nested factory", asy
 
 test("browse the complete Warp library and load every factory", async ({ page }) => {
   test.setTimeout(60000);
-  const gallery = page.getByRole("dialog", { name: "Warp examples" });
+  const gallery = page.getByRole("dialog", { name: "Factory examples" });
   const open = () => page.getByRole("button", { name: "Examples", exact: true }).click();
   await open();
   await gallery.getByRole("button", { name: "Dynamic", exact: true }).click();
   await expect(gallery.getByText("Dynamic", { exact: true })).toHaveCount(11);
   await gallery.getByRole("button", { name: "Blueprints", exact: true }).click();
-  await expect(gallery.getByText(/^\d+ stages$/)).toHaveCount(12);
+  await expect(gallery.getByText(/^\d+ stages$/)).toHaveCount(13);
   await gallery.getByRole("button", { name: "All", exact: true }).click();
   const names = await gallery.getByRole("strong").allTextContents();
-  const cards = names.slice(1);
+  const cards = names.slice(1).filter((name) => name !== "Sketchcast");
   expect(cards.length).toBe(22);
   const pictures = await gallery
     .locator(".example-heading .art use")
     .evaluateAll((icons) => icons.map((icon) => icon.getAttribute("href")));
-  expect(new Set(pictures).size).toBe(22);
+  expect(new Set(pictures).size).toBe(23);
   for (const name of cards) {
     await gallery.getByRole("button", { name, exact: true }).click();
     await expect(page.getByRole("button", { name, exact: true })).toBeVisible();
@@ -213,7 +214,8 @@ test("stage icons follow edits, history, reload and playback", async ({ page }) 
   const sizes = await icons
     .locator("svg.art")
     .evaluateAll((nodes) => nodes.map((node) => (node as SVGGraphicsElement).getBBox().width));
-  expect(sizes.length).toBe(59);
+  expect(sizes.length).toBe(artKeys.length);
+  await expect(icons.getByRole("button", { name: "Clapperboard" })).toBeVisible();
   expect(Math.min(...sizes)).toBeGreaterThan(0);
   await icons.getByRole("button", { name: "Rocket", exact: true }).click();
   await click("Save changes");

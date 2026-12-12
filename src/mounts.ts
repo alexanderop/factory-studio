@@ -25,6 +25,7 @@ export const Editor = Mount.makeStream(
   {
     args: {
       text: Schema.String,
+      shared: Schema.Boolean,
       line: Schema.Number,
       revision: Schema.Number,
       completeRequest: Schema.Number,

@@ -41,6 +41,7 @@ export function illustration(key: Art) {
   return svg;
 }
 export const exampleArt: Readonly<Record<string, Art>> = {
+  sketchcast: "clapperboard",
   "single-repo-quickstart": "repo",
   "warp-default-blueprint": "factory",
   "sdlc-issue-to-pr": "pull",
@@ -67,6 +68,10 @@ export const exampleArt: Readonly<Record<string, Art>> = {
 
 const stages = new Map<string, Art>([
   ["triage", "inbox"],
+  ["build", "terminal"],
+  ["checks", "linter"],
+  ["reproduce", "bug"],
+  ["blocked", "gate"],
   ["plan", "plan"],
   ["implement", "terminal"],
   ["review", "shield"],
@@ -146,6 +151,7 @@ export function stageArt(name: string, override?: unknown, nested = false): Art 
   return (
     stages.get(key) ??
     (isArt(key) ? key : undefined) ??
+    stages.get(key.split("-").at(-1) ?? "") ??
     keywords.find(([pattern]) => pattern.test(key))?.[1] ??
     (nested ? "factory" : "module")
   );
