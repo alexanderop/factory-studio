@@ -166,11 +166,6 @@ header {
   gap: 7px;
   padding: 0 5px;
 }
-.spec-link .i-ArrowUpRight {
-  width: 13px;
-  color: #93939f;
-  margin-left: -4px;
-}
 .divider {
   height: 18px;
   width: 1px;
@@ -942,9 +937,9 @@ textarea {
     gap: 0;
   }
   .project-name {
-    max-width: 40vw;
+    max-width: min(40vw, 100%);
   }
-  .spec-link,
+  .spec-link span,
   header .divider,
   .export span,
   .slash,
@@ -958,14 +953,13 @@ textarea {
   }
   .mobile-toggle {
     display: flex;
-    position: absolute;
-    top: 12px;
-    right: 135px;
+    flex: none;
     color: #c6bbff;
     font-size: 12px;
   }
-  .project-name {
-    max-width: calc(100vw - 284px);
+  header > button,
+  header .brand {
+    flex: none;
   }
   .source {
     width: 100%;
@@ -1099,11 +1093,9 @@ textarea {
   .mobile-toggle {
     font-size: 0;
     gap: 0;
-    right: 116px;
+    padding: 0 6px;
   }
-  .project-name {
-    max-width: calc(100vw - 210px);
-  }
+
   .brand img {
     width: 24px;
   }

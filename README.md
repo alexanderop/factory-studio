@@ -6,6 +6,10 @@ A local playground for [Open Factory Spec v0.1](https://github.com/warpdotdev/op
 
 Run `pnpm install` and `pnpm dev`. Use the URL printed by Vite. Effect UI is pinned to the preview package built from commit `7bff56b`.
 
+## Learn the spec
+
+Open **Spec** for a guided release notes workflow. Try requesting a revision and then approving a draft. The guide runs separately from your canvas and pauses automatic playback until you close it. Search the guide for a topic or YAML path, browse the field reference, or copy a complete example. **Official spec** opens the version used by Studio on GitHub.
+
 ## Try a factory
 
 - Select all in the YAML editor and paste a complete `factory.yaml`. Choose a validation message to jump to the line. During an invalid edit the last working diagram remains visible.

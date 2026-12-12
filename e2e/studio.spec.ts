@@ -308,3 +308,67 @@ test.describe("touchscreen field help", () => {
     await expect(editor.locator(".cm-activeLine")).toContainText("triage:");
   });
 });
+
+test("read the spec, loop through a review and search the field reference without losing the run", async ({
+  page,
+}) => {
+  const click = (name: string) => page.getByRole("button", { name, exact: true }).click();
+  const editor = page.getByRole("textbox", { name: "Factory YAML" });
+  const before = await editor.textContent();
+  await click("Play simulation");
+  const choice = page.getByRole("button", { name: /Quick fix/ });
+  await expect(choice).toBeVisible();
+  await click("Spec");
+  const guide = page.getByRole("dialog", { name: "Open Factory Spec" });
+  await expect(guide.getByRole("link", { name: "Official spec" })).toHaveAttribute(
+    "href",
+    /open-factory-spec.*SPEC.md/,
+  );
+  await click("Start drafting");
+  await click("Send to review");
+  await expect(guide.locator("pre")).toContainText("signoff");
+  await click("Request revision");
+  await expect(guide.getByRole("heading", { name: "The writer drafts the notes" })).toBeVisible();
+  await click("Send to review");
+  await click("Approve");
+  await expect(guide.getByRole("heading", { name: "The workflow is complete" })).toBeVisible();
+  await click("Start over");
+  await click("First factory");
+  await expect(guide.locator("pre")).toContainText('schemaVersion: "0.1"');
+  await click("Field reference");
+  const search = guide.getByRole("searchbox");
+  await search.fill("harness.auth.secretName");
+  await expect(
+    guide.getByText("workerDefaults.harness.auth.secretName", { exact: true }),
+  ).toBeVisible();
+  await search.fill("no-such-config");
+  await expect(guide.getByText(/No matching topics/)).toBeVisible();
+  await search.fill("foreman");
+  await guide
+    .getByRole("region", { name: "Search results" })
+    .getByRole("button", { name: "Workers & defaults" })
+    .click();
+  await expect(guide.getByRole("heading", { name: "Who does the work?" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(guide).not.toBeVisible();
+  await expect(choice).toBeVisible();
+  await expect(editor).toHaveText(before ?? "");
+});
+test("open documentation and switch sections on mobile and tablet", async ({ page }) => {
+  for (const width of [393, 540]) {
+    await page.setViewportSize({ width, height: 820 });
+    await page.getByRole("button", { name: "Spec", exact: true }).click();
+    const guide = page.getByRole("dialog", { name: "Open Factory Spec" });
+    await expect(guide.getByText("A task arrives")).toBeVisible();
+    const topics = guide.getByLabel("Guide section", { exact: true });
+    await topics.selectOption({ label: "Nested workflows" });
+    await expect(guide.getByRole("heading", { name: "Return to the parent" })).toBeVisible();
+    expect(
+      await guide.getByRole("region").evaluate((panel) => panel.scrollWidth <= panel.clientWidth),
+    ).toBe(true);
+    await guide.getByRole("button", { name: "Close guide" }).click();
+    await page
+      .getByRole("button", { name: width === 393 ? "YAML" : "Blueprint", exact: true })
+      .click();
+  }
+});

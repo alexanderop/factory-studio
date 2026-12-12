@@ -272,12 +272,6 @@
   }
 }
 @media (max-width: 800px) {
-  .examples-button {
-    margin-right: 74px;
-  }
-  .project-name {
-    max-width: calc(100vw - 325px);
-  }
   .overview {
     padding: 16px;
   }
@@ -307,12 +301,6 @@
   }
 }
 @media (max-width: 450px) {
-  .examples-button {
-    margin-right: 32px;
-  }
-  .project-name {
-    max-width: calc(100vw - 244px);
-  }
   .filters {
     padding: 12px;
   }

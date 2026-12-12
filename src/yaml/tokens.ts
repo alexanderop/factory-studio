@@ -32,14 +32,14 @@ export type Help = {
   target?: { line: number; pos: number };
 };
 export type Token = { from: number; to: number; kind: string; help: Help };
-type Context = {
+export type FieldContext = {
   path: string;
   field: string;
   role: string;
   entry: boolean;
-  scope: Map<string, { line: number; pos: number }>;
   extension: boolean;
 };
+type Context = FieldContext & { scope: Map<string, { line: number; pos: number }> };
 const dynamicNames: Record<string, Status> = {
   stages: "Stage",
   gates: "Gate",
@@ -49,7 +49,7 @@ const mapDescriptions: Record<string, string> = {
   env: "Environment variable passed to the local MCP server. Its value must be a string.",
   headers: "HTTP header sent to the remote MCP server. Its value must be a string.",
 };
-function statusFor(ctx: Context, parent: Schema, key: string): Status {
+function statusFor(ctx: FieldContext, parent: Schema, key: string): Status {
   if (parent.required?.includes(key)) return "Required";
   if (
     (ctx.field === "workerDefaults" && ["model", "harness"].includes(key)) ||
@@ -62,7 +62,7 @@ function statusFor(ctx: Context, parent: Schema, key: string): Status {
   if (ctx.role === "harnessAuth" && key === "source") return "Required";
   return "Optional";
 }
-function fieldHelp(ctx: Context, parent: Schema, key: string, path: string) {
+export function fieldHelp(ctx: FieldContext, parent: Schema, key: string, path: string) {
   let schema: Schema = {};
   let status: Status;
   let description: string | undefined;

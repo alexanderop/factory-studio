@@ -2,6 +2,7 @@ import "@fontsource-variable/inter/index.css";
 import "@fontsource/jetbrains-mono/latin-400.css";
 import "./style.css";
 import "./warp/library.css";
+import { guide } from "./guide/view";
 import { installArtwork, stageArt } from "./art";
 import { art, icon, tool, type H } from "./view";
 import {
@@ -179,16 +180,19 @@ function view(h: H, m: Model) {
           .attr("aria-label", "Examples")
           .on("click", Msg.Examples())
           .children(icon(h, "Library"), h.span("Examples")),
-        h.a
+        h.button
           .class("spec-link")
-          .attrs({
-            href: "https://github.com/warpdotdev/open-factory-spec/blob/main/SPEC.md",
-            target: "_blank",
-            rel: "noreferrer",
-            title: "Open Factory Spec",
-          })
-          .children(icon(h, "BookOpen"), "Spec", icon(h, "ArrowUpRight")),
+          .attrs({ "aria-label": "Spec", title: "Open Factory Spec guide" })
+          .on("click", Msg.Guide({ page: 0 }))
+          .children(icon(h, "BookOpen"), h.span("Spec")),
         h.span.class("divider"),
+        h.button
+          .class("mobile-toggle")
+          .on("click", Msg.TogglePanel())
+          .children(
+            icon(h, m.mobileCanvas ? "FileCode2" : "Workflow"),
+            m.mobileCanvas ? "YAML" : "Blueprint",
+          ),
         h.button
           .class("secondary", "export")
           .attr("aria-label", "Export YAML")
@@ -295,14 +299,8 @@ function view(h: H, m: Model) {
         ),
       ),
       m.gallery && gallery(h, m),
+      m.guide && guide(h, m.guide, m.copied),
       example && m.file && exampleFiles(h, example, m.file, m.fileBody),
-      h.button
-        .class("mobile-toggle")
-        .on("click", Msg.TogglePanel())
-        .children(
-          icon(h, m.mobileCanvas ? "FileCode2" : "Workflow"),
-          m.mobileCanvas ? "YAML" : "Blueprint",
-        ),
     );
 }
 function withRun(m: Model, run: Run | null) {
@@ -333,6 +331,7 @@ const Studio = Html.component({
     scope: [],
     menu: false,
     gallery: false,
+    guide: null,
     file: "",
     fileBody: "",
     query: "",
@@ -380,6 +379,14 @@ const Studio = Html.component({
         ? m
         : $.evolve({ ...updated(m, text), past: [...m.past, m.text], future: m.future.slice(1) });
     },
+    Guide: ($, { page }) =>
+      $.evolve({ guide: { page, step: 0, search: "" }, menu: false, copied: "" }),
+    GuideStep: ($, { step }) =>
+      $.model.guide ? $.evolve({ guide: { ...$.model.guide, step } }) : $.model,
+    GuideSearch: ($, { search }) =>
+      $.model.guide ? $.evolve({ guide: { ...$.model.guide, search } }) : $.model,
+    CopySample: ($, { text }) => $.run(Copy.make({ text })),
+    CloseGuide: ($) => $.evolve({ guide: null, copied: "" }),
     Examples: ($) => $.evolve({ gallery: true, menu: false, query: "", filter: "All" }),
     CloseLibrary: ($) => $.evolve({ gallery: false, file: "" }),
     File: ($, { name }) => {
@@ -431,6 +438,7 @@ const Studio = Html.component({
         !d.done &&
         !d.choices.length &&
         !d.gate &&
+        !m.guide &&
         !m.gallery &&
         !m.file &&
         !m.run?.paused &&
@@ -441,18 +449,19 @@ const Studio = Html.component({
         Subscription.make("clear", m.copied, () =>
           Stream.fromEffect(Effect.as(Effect.sleep(1800), Msg.Copied({ label: "" }))),
         ),
-      HtmlSubscription.shortcuts([
-        {
-          key: "Escape",
-          message: m.menu
-            ? Msg.Menu()
-            : m.run
-              ? Msg.Stop()
-              : m.fullscreen
-                ? Msg.Fullscreen()
-                : Msg.OpenScope({ scope: m.scope.slice(0, -1) }),
-        },
-      ]),
+      !m.guide &&
+        HtmlSubscription.shortcuts([
+          {
+            key: "Escape",
+            message: m.menu
+              ? Msg.Menu()
+              : m.run
+                ? Msg.Stop()
+                : m.fullscreen
+                  ? Msg.Fullscreen()
+                  : Msg.OpenScope({ scope: m.scope.slice(0, -1) }),
+          },
+        ]),
     ];
   },
   view,
