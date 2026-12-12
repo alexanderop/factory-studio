@@ -4,6 +4,7 @@ import { syntaxHighlighting, HighlightStyle, indentUnit, foldGutter } from "@cod
 import { defaultKeymap, indentWithTab } from "@codemirror/commands";
 import { yaml } from "@codemirror/lang-yaml";
 import { tags } from "@lezer/highlight";
+import { factoryLanguage } from "./yaml/extension";
 import { validate } from "./factory";
 import { Msg, type Send } from "./model";
 
@@ -13,7 +14,10 @@ const highlight = HighlightStyle.define([
   { tag: tags.content, color: "#92dcca" },
   { tag: tags.string, color: "#f3bf85" },
   { tag: tags.separator, color: "#9798af" },
-  { tag: tags.comment, color: "#7a7f90", fontStyle: "italic" },
+  { tag: [tags.punctuation, tags.brace, tags.squareBracket], color: "#a4a4b9" },
+  { tag: [tags.meta, tags.typeName, tags.labelName, tags.keyword], color: "#ff9fb2" },
+  { tag: [tags.attributeValue, tags.special(tags.string)], color: "#ffc58b" },
+  { tag: tags.comment, color: "#9295a6", fontStyle: "italic" },
 ]);
 const markLine = StateEffect.define<number>();
 const marks = StateField.define({
@@ -54,6 +58,7 @@ export function createEditor(parent: HTMLElement, send: Send) {
         }),
         EditorView.lineWrapping,
         yaml(),
+        factoryLanguage,
         syntaxHighlighting(highlight),
         marks,
         highlightActiveLine(),

@@ -68,31 +68,67 @@ const checkOpen = ajv.compile<Factory>(factory);
 // A bounded compatibility profile for the fields in Warp's published examples.
 // Do not rewrite the document or silently accept Warp fields in Open Factory Spec.
 const defaults = factory.properties.workerDefaults;
-const checkWarp = ajv.compile<Factory>({
+export const warpSchema = {
   ...factory,
   properties: {
     ...factory.properties,
-    schemaVersion: { const: "v1alpha1" },
-    alias: { type: "string", minLength: 1 },
-    credentialStrategy: { type: "string", minLength: 1 },
+    schemaVersion: {
+      type: "string",
+      const: "v1alpha1",
+      description: "Selects the Warp compatibility profile used by the bundled examples.",
+    },
+    alias: {
+      type: "string",
+      minLength: 1,
+      description: "Short display name for this factory in Warp.",
+    },
+    credentialStrategy: {
+      type: "string",
+      minLength: 1,
+      description: "How Warp selects credentials for factory runs.",
+      examples: ["EXECUTOR"],
+    },
     github: {
       type: "object",
-      properties: { mcpEnabled: { type: "boolean" } },
+      description: "GitHub integration settings for this Warp factory.",
+      properties: {
+        mcpEnabled: { type: "boolean", description: "Enable GitHub MCP access for the factory." },
+      },
       additionalProperties: false,
     },
     workerDefaults: {
       ...defaults,
-      properties: { ...defaults.properties, workerHost: { type: "string", minLength: 1 } },
+      properties: {
+        ...defaults.properties,
+        workerHost: {
+          type: "string",
+          minLength: 1,
+          description: "Name of the host that runs workers by default.",
+          examples: ["factory-worker"],
+        },
+      },
     },
   },
-});
+};
+const checkWarp = ajv.compile<Factory>(warpSchema);
+
+// Validation and editor help share the same source offsets, including on incomplete documents.
+function parseSource(text: string) {
+  const counter = new LineCounter();
+  const doc = parseDocument(text, { lineCounter: counter, prettyErrors: false });
+  return { text, doc, counter };
+}
+let source: ReturnType<typeof parseSource> | undefined;
+export function factorySource(text: string) {
+  if (source?.text !== text) source = parseSource(text);
+  return source;
+}
 
 function analyze(text: string): Report {
   const lines = new Map<string, number>();
   const issues: Issue[] = [];
   try {
-    const counter = new LineCounter();
-    const doc = parseDocument(text, { lineCounter: counter, prettyErrors: false });
+    const { counter, doc } = factorySource(text);
     function line(path: string[]) {
       while (path.length) {
         const node = doc.getIn(path, true);

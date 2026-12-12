@@ -1,0 +1,154 @@
+.editor .yaml-root {
+  color: #c3a6ff;
+  font-weight: 600;
+}
+.editor .yaml-key {
+  color: #9cbcff;
+}
+.editor .yaml-worker {
+  color: #81d9f6;
+}
+.editor .yaml-definition,
+.editor .yaml-reference {
+  color: #ffc480;
+}
+.editor .yaml-definition,
+.editor .yaml-gate {
+  font-weight: 600;
+}
+.editor .yaml-condition,
+.editor .yaml-gate {
+  color: #f4aace;
+}
+.editor .yaml-string {
+  color: #9dddc0;
+}
+.editor .yaml-constant,
+.editor .yaml-end {
+  color: #e2b2ff;
+}
+.editor .yaml-block,
+.editor .yaml-resource,
+.editor .yaml-identifier {
+  color: #79dfd4;
+}
+.editor .yaml-boolean,
+.editor .yaml-number {
+  color: #ffaf80;
+}
+.editor .yaml-null,
+.editor .yaml-alias {
+  color: #ff99ac;
+}
+.editor .yaml-extension {
+  color: #b4aecb;
+}
+.editor .yaml-unknown {
+  color: #ff979f;
+  text-decoration: wavy underline #ff868aaa;
+  text-underline-offset: 3px;
+}
+.editor .yaml-token:hover {
+  background: #b4a1ff17;
+  border-radius: 3px;
+}
+.editor .yaml-reference:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.editor .cm-editor .cm-tooltip-hover {
+  border: 1px solid #44444f;
+  background: #222228;
+  color: #f1f0f7;
+  box-shadow:
+    0 12px 38px #0007,
+    0 2px 6px #0004,
+    inset 0 1px #ffffff08;
+  border-radius: 10px;
+  overflow: auto;
+}
+.field-help {
+  font:
+    13px/1.5 "Inter Variable",
+    sans-serif;
+  width: min(340px, calc(100vw - 32px));
+  max-width: 100%;
+  padding: 13px 15px 0;
+  overflow-wrap: anywhere;
+}
+.help-title,
+.help-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.help-title strong,
+.field-help code {
+  font-family: var(--mono);
+}
+.help-title strong {
+  font-size: 13px;
+}
+.help-title code {
+  color: #b2b1c2;
+  font-size: 11px;
+}
+.field-help .icon {
+  width: 16px;
+  height: 16px;
+  color: #b1a1ff;
+  flex: none;
+}
+.help-status {
+  margin-left: auto;
+  padding: 2px 7px;
+  font-size: 10.5px;
+  font-weight: 550;
+  color: #cbc9d8;
+  background: #ffffff0d;
+  border-radius: 5px;
+}
+.help-status[data-status="Required"],
+.help-status[data-status="Stage"] {
+  background: #9984ff21;
+  color: #c6baff;
+}
+.help-status[data-status="Conditional"],
+.help-status[data-status="Gate"] {
+  background: #faa34a18;
+  color: #ffca91;
+}
+.help-status[data-status="Unknown"] {
+  color: #ff979f;
+  background: #ff979f13;
+}
+.field-help p {
+  margin: 9px 0;
+  color: #e0e0e8;
+}
+.help-detail {
+  font-size: 12px;
+  color: #b6b6c4;
+  margin: 0 0 11px;
+}
+.help-foot {
+  margin: 11px -15px 0;
+  border-top: 1px solid #ffffff12;
+  padding: 8px 15px;
+  background: #0001;
+  font-size: 11px;
+  color: #a5a5bb;
+}
+.help-foot button {
+  height: 22px;
+  margin-left: auto;
+  white-space: nowrap;
+  gap: 4px;
+  padding: 1px 0;
+  color: #bfb1ff;
+  font-size: 12px;
+}
+.help-foot .icon {
+  width: 13px;
+  height: 13px;
+}

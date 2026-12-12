@@ -242,3 +242,69 @@ test("stage icons follow edits, history, reload and playback", async ({ page }) 
   await click("YAML");
   await expect(yaml).not.toContainText("x-studio-icon");
 });
+test("hover help distinguishes YAML fields, highlights roles and jumps to a stage", async ({
+  page,
+}) => {
+  const editor = page.getByRole("textbox", { name: "Factory YAML" });
+  const tip = page.getByRole("tooltip");
+  const token = (text: string) => editor.getByText(text, { exact: true }).first();
+  await token("schemaVersion").hover();
+  await expect(tip).toContainText("Required");
+  await expect(tip).toContainText('Use "0.1" in quotes');
+  await token("prompt").hover();
+  await expect(tip).toContainText("blueprint.stages.triage.prompt");
+  await expect(tip).toContainText("Conditional");
+  const colors = await Promise.all(
+    ["blueprint", "prompt", "triage-agent", "triage", "Quick fix", "Feature delivery"].map(
+      (value) => token(value).evaluate((el) => getComputedStyle(el).color),
+    ),
+  );
+  expect(new Set(colors).size).toBe(6);
+  await token("triage").hover();
+  await tip.getByRole("button", { name: "Go to line 17" }).click();
+  await expect(tip).not.toBeVisible();
+  await expect(editor.locator(".cm-activeLine")).toContainText("triage:");
+  await page.keyboard.press("F1");
+  await expect(tip).toContainText("Reserved names");
+  await page.keyboard.press("Escape");
+  await expect(tip).not.toBeVisible();
+  await token("triage").click();
+  await page.keyboard.press("F12");
+  await expect(editor.locator(".cm-activeLine")).toContainText("triage:");
+});
+test("pasted flow YAML shows type, default and enum help even while editing", async ({ page }) => {
+  const editor = page.getByRole("textbox", { name: "Factory YAML" });
+  await editor.focus();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.insertText(
+    'schemaVersion: "0.1"\nname: Project\nrepositories: [{owner: acme, name: app, deferred: true}]\nworkerDefaults: {harness: {type: codex, model: auto, auth: {source: environment}}}\n',
+  );
+  const tip = page.getByRole("tooltip");
+  await editor.getByText("true", { exact: true }).hover();
+  await expect(tip).toContainText("boolean");
+  await expect(tip).toContainText("Default · false");
+  await editor.getByText("environment", { exact: true }).hover();
+  await expect(tip).toContainText("Allowed values · secret, environment");
+  await page.keyboard.insertText("typo: true");
+  await expect(tip).not.toBeVisible();
+  await editor.getByText("typo", { exact: true }).hover();
+  await expect(tip).toContainText("Available fields");
+  await expect(tip).toContainText("Unknown");
+});
+
+test.describe("touchscreen field help", () => {
+  test.use({ hasTouch: true });
+  test("tap a field to read its rules on a narrow screen", async ({ page }) => {
+    await page.setViewportSize({ width: 393, height: 852 });
+    await page.getByRole("button", { name: "YAML", exact: true }).tap();
+    const editor = page.getByRole("textbox", { name: "Factory YAML" });
+    await editor.getByText("triage", { exact: true }).first().tap();
+    const tip = page.getByRole("tooltip");
+    await expect(tip).toContainText("blueprint.start.to");
+    expect(await tip.evaluate((el) => el.getBoundingClientRect().right <= window.innerWidth)).toBe(
+      true,
+    );
+    await tip.getByRole("button", { name: "Go to line 17" }).tap();
+    await expect(editor.locator(".cm-activeLine")).toContainText("triage:");
+  });
+});

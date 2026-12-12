@@ -9,6 +9,8 @@ Run `pnpm install` and `pnpm dev`. Use the URL printed by Vite. Effect UI is pin
 ## Try a factory
 
 - Select all in the YAML editor and paste a complete `factory.yaml`. Choose a validation message to jump to the line. During an invalid edit the last working diagram remains visible.
+- Hover over a key or value in the YAML, tap it on a touchscreen or press **F1** at the cursor. The help card shows the field path, expected type and rules for this location. Press **Esc** to dismiss it.
+- Stage names and their transition targets share an amber highlight. Choose **Go to line** on a target or press **F12** to jump to the stage in the same scope. Pink marks route conditions and gate names. Unknown fields have a red underline.
 - Click a stage to edit its worker, prompt, transitions or gates. Click Start to edit entry transitions. Hover over a connection and click + to insert a stage, or choose **Add stage** and select a transition. A nested stage has an **Open nested workflow** action.
 - Select the icon beside a stage name to pick an illustration. Use the arrow keys to browse and Enter to choose. Your selection travels with the YAML as `x-studio-icon`. Choose **Auto** to remove the override and infer the icon from the stage ID.
 - Drag a stage to change its position. Layout offsets travel with the YAML in `x-studio-offset`. Reset layout clears these fields in the current scope. Drag empty space to pan and pinch or use the controls to zoom.
