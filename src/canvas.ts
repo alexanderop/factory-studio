@@ -1,0 +1,444 @@
+import { Schema } from "effect";
+import { positionKey, positionStage, resetPositions } from "./edits";
+import { button, el, station } from "./dom";
+import { branches, scopeAt, title, validate, type Scope } from "./factory";
+import { svg } from "./icons";
+import { Msg, type Model, type Send } from "./model";
+import { openInspector } from "./inspector";
+
+const offset = Schema.Struct({ x: Schema.Finite, y: Schema.Finite });
+const isOffset = Schema.is(offset);
+type Point = { x: number; y: number };
+type Box = Point & { w: number; h: number };
+const center = (node: HTMLElement, x: number, y: number) => {
+  node.style.left = x + "px";
+  node.style.top = y + "px";
+};
+function rounded(points: Point[]) {
+  let d = "M" + points[0].x + " " + points[0].y;
+  for (let i = 1; i < points.length - 1; i++) {
+    const p = points[i],
+      a = points[i - 1],
+      b = points[i + 1];
+    function near(q: Point) {
+      const f = Math.min(0.5, 16 / (Math.hypot(q.x - p.x, q.y - p.y) || 1));
+      return p.x + (q.x - p.x) * f + " " + (p.y + (q.y - p.y) * f);
+    }
+    d += " L" + near(a) + " Q" + p.x + " " + p.y + " " + near(b);
+  }
+  const end = points[points.length - 1];
+  return d + " L" + end.x + " " + end.y;
+}
+const ns = "http://www.w3.org/2000/svg";
+function drawEdge(
+  layer: HTMLElement,
+  from: Box,
+  to: Box,
+  side: number,
+  label: string,
+  offset: number,
+  active: boolean,
+  insert: () => void,
+  description: string,
+) {
+  const wire = document.createElementNS(ns, "svg");
+  const path = document.createElementNS(ns, "path");
+  const head = document.createElementNS(ns, "path");
+  const dot = document.createElementNS(ns, "circle");
+  let x: number,
+    y: number,
+    angle = 0;
+  let points: Point[];
+  if (!side && to.y - from.y > (from.h + to.h) / 2 + 8) {
+    const a = from.y + from.h / 2,
+      b = to.y - to.h / 2 - 2;
+    y = (a + b) / 2;
+    x = (from.x + to.x) / 2;
+    points = [
+      { x: from.x, y: a },
+      { x: from.x, y },
+      { x: to.x, y },
+      { x: to.x, y: b },
+    ];
+  } else {
+    side ||= 1;
+    const self = from === to;
+    const a = from.x + (side * from.w) / 2,
+      b = to.x + side * (to.w / 2 + 2);
+    x =
+      (side > 0 ? Math.max(a, b) : Math.min(a, b)) +
+      side * ((from.w < 300 ? 76 : 119) + offset * 55);
+    const y1 = from.y + (self ? 17 : 0),
+      y2 = to.y - (self ? 17 : 0);
+    y = (y1 + y2) / 2;
+    points = [
+      { x: a, y: y1 },
+      { x, y: y1 },
+      { x, y: y2 },
+      { x: b, y: y2 },
+    ];
+    angle = 90 * side;
+  }
+  const end = points[points.length - 1];
+  path.setAttribute("d", rounded(points));
+  head.setAttribute("d", "M-4.5 -7L0 0L4.5 -7");
+  head.setAttribute("transform", "translate(" + end.x + " " + end.y + ") rotate(" + angle + ")");
+  dot.setAttribute("cx", String(points[0].x));
+  dot.setAttribute("cy", String(points[0].y));
+  dot.setAttribute("r", "3.3");
+  wire.classList.add("wire");
+  if (side < 0) wire.classList.add("loop");
+  if (active) wire.classList.add("live");
+  wire.append(path, head, dot);
+  const group = el("div", "connection");
+  const hit = path.cloneNode();
+  if (hit instanceof SVGElement) {
+    hit.classList.add("hit");
+    wire.append(hit);
+  }
+  group.append(wire);
+  const add = button(description, "Plus", insert);
+  add.classList.add("insert");
+  center(add, x, y);
+  group.append(add);
+  layer.append(group);
+  if (label) {
+    const pill = el(
+      "span",
+      "edge-label" + (side < 0 ? " loop" : "") + (active ? " live" : ""),
+      label,
+    );
+    pill.title = label;
+    center(pill, x, y);
+    group.append(pill);
+  }
+}
+
+export function createCanvas(node: HTMLElement, send: Send) {
+  const scene = el("div", "scene"),
+    edges = el("div", "edges"),
+    nodes = el("div", "nodes");
+  scene.append(edges, nodes);
+  const select = button("Select", "MousePointer2", () => setHand(false)),
+    hand = button("Pan", "Hand", () => setHand(true));
+  const tools = el("div", "floating modes");
+  tools.append(select, hand);
+  const zoom = el("div", "floating zoom");
+  const percent = button(
+    "Reset zoom",
+    null,
+    () => {
+      scale = 1;
+      apply();
+    },
+    "percent",
+  );
+  zoom.append(
+    button("Zoom out", "Minus", () => scaleBy(0.85)),
+    percent,
+    button("Zoom in", "Plus", () => scaleBy(1 / 0.85)),
+    el("span", "divider"),
+    button("Fit to view", "Scan", () => layout()),
+  );
+  const reset = button("Reset layout", "ListRestart", () => {
+    if (!model.run && validate(model.text).data)
+      send(Msg.Edit({ text: resetPositions(model.text, path, [...positions.keys()]) }));
+  });
+  tools.append(reset);
+  const crumb = el("div", "crumb");
+  node.append(scene, tools, zoom, crumb);
+  let pan = { x: 0, y: 0 },
+    scale = 1,
+    handMode = false;
+  const origins = new Map<string, Point>(),
+    positions = new Map<string, Point>(),
+    boxes = new Map<string, Box>();
+  let model: Model,
+    scope: Scope | undefined,
+    path: readonly string[] = [],
+    order: string[] = [];
+  let lastRequest = 0;
+  function setHand(on: boolean) {
+    handMode = on;
+    node.classList.toggle("pan", on);
+    select.classList.toggle("chosen", !on);
+    hand.classList.toggle("chosen", on);
+  }
+  setHand(false);
+  function apply() {
+    scene.style.transform = "translate(" + pan.x + "px," + pan.y + "px) scale(" + scale + ")";
+    node.style.backgroundPosition = pan.x + "px " + pan.y + "px";
+    percent.textContent = Math.round(scale * 100) + "%";
+  }
+  function scaleBy(factor: number) {
+    scale = Math.max(0.08, Math.min(2.5, scale * factor));
+    apply();
+  }
+  function redraw() {
+    edges.replaceChildren();
+    if (!scope) return;
+    const visited = model.run?.history.filter((k) => order.includes(k)) ?? [];
+    const last = visited.at(-1);
+    let index = 0;
+    order.slice(0, -1).forEach((name, i) => {
+      const from = boxes.get(name);
+      if (!from || !scope) return;
+      const routes = branches(name === "start" ? scope.start.to : scope.stages[name].to);
+      let left = 0,
+        right = 0;
+      routes.forEach(({ stage, when }) => {
+        const to = boxes.get(stage);
+        if (!to) return;
+        const j = order.indexOf(stage);
+        const side = j <= i ? -1 : j === i + 1 ? 0 : 1;
+        const at = index++;
+        drawEdge(
+          edges,
+          from,
+          to,
+          side,
+          when,
+          side < 0 ? left++ : side > 0 ? right++ : 0,
+          name === last && model.run?.node === stage,
+          () => {
+            if (!model.run && validate(model.text).data)
+              openInspector(model.text, path, scope, "", send, at);
+          },
+          "Insert stage between " + title(name) + " and " + title(stage),
+        );
+      });
+    });
+  }
+  function edit(name: string) {
+    if (model.run || !validate(model.text).data) return;
+    send(Msg.Line({ line: validate(model.text).lines.get(name) ?? 0 }));
+    openInspector(model.text, path, scope, name, send);
+  }
+  function render() {
+    nodes.replaceChildren();
+    if (!scope) {
+      const blank = el("div", "empty");
+      blank.append(
+        svg("Workflow"),
+        el("strong", "", "No blueprint yet"),
+        el("p", "", "Add a stage to define how work moves through this factory."),
+        button("Add first stage", "Plus", () => edit(""), "primary"),
+      );
+      nodes.append(blank);
+      return;
+    }
+    for (const name of order) {
+      const box = boxes.get(name);
+      if (!box) continue;
+      const s = scope.stages[name];
+      const label = s?.displayName ?? title(name);
+      const card = el("button", s ? "stage" : "terminal " + name);
+      center(card, box.x, box.y);
+      card.dataset.node = name;
+      card.style.width = box.w + "px";
+      card.style.height = box.h + "px";
+      card.setAttribute("aria-label", s ? "Edit " + label : label);
+      if (model.run) card.setAttribute("aria-disabled", "true");
+      if (s) {
+        const text = el("span", "stage-info");
+        const worker = el("span", "worker");
+        worker.append(svg("Bot"), s.worker);
+        const heading = el("span", "stage-title", label);
+        text.append(heading, worker);
+        card.append(station(name), text);
+        if (s.gates) {
+          const gate = el("span", "gate");
+          gate.append(svg("LockKeyhole"), "Human gate");
+          card.append(gate);
+        }
+        if (s.stages) card.append(svg("Layers"));
+        card.append(
+          svg(
+            model.run?.history.includes(name) && model.run.node !== name
+              ? "CircleCheck"
+              : "Ellipsis",
+          ),
+        );
+        card.title =
+          label +
+          " · " +
+          (typeof s.prompt === "string" ? s.prompt : (s.prompt?.file ?? "Nested scope"));
+      } else {
+        card.append(svg(name === "start" ? "Play" : "Flag"), label);
+        if (name === "end") card.disabled = true;
+      }
+      if (model.run?.node === name) card.classList.add("active");
+      else if (model.run?.history.includes(name)) card.classList.add("done");
+      card.onclick = (event) => {
+        if ((event.detail === 0 || !moved) && !handMode && name !== "end") edit(name);
+      };
+      nodes.append(card);
+    }
+    redraw();
+  }
+  function layout() {
+    if (!model || !node.clientWidth) return;
+    const height = node.clientHeight;
+    const n = order.length - 2;
+    const narrow = node.clientWidth < 600;
+    node.classList.toggle("narrow", narrow);
+    const reserve = narrow ? 110 : 52;
+    const room = height - reserve;
+    const hStage = Math.max(66, Math.min(78, (room - 76 - (n + 1) * 45) / n));
+    const wStage = narrow ? 258 : 336;
+    const gaps = order.slice(0, -1).map((key, i) => {
+      const to = key === "start" ? scope?.start.to : scope?.stages[key].to;
+      return Array.isArray(to) && to.some((e) => e.stage === order[i + 1]) ? 50 : 30;
+    });
+    const minTotal = n * hStage + 76 + gaps.reduce((a, b) => a + b, 0);
+    const padding = Math.max(0, Math.min(27, (room - minTotal) / (n + 1)));
+    const total = minTotal + padding * (n + 1);
+    const branched =
+      scope &&
+      (Array.isArray(scope.start.to) ||
+        Object.values(scope.stages).some((s) => Array.isArray(s.to)));
+    const width = branched ? (narrow ? 568 : 758) : wStage + 55;
+    scale = scope ? Math.min(1.08, Math.max(0.22, room / total), node.clientWidth / width) : 1;
+    pan = { x: 0, y: narrow ? -21 : 0 };
+    boxes.clear();
+    origins.clear();
+    let y = -total / 2;
+    for (const [i, key] of order.entries()) {
+      const term = key === "start" || key === "end";
+      const h = term ? 38 : hStage,
+        w = term ? 110 : wStage;
+      const delta = positions.get(key) ?? { x: 0, y: 0 };
+      const origin = { x: 0, y: y + h / 2 };
+      origins.set(key, origin);
+      boxes.set(key, { w, h, x: origin.x + delta.x, y: origin.y + delta.y });
+      y += h + (gaps[i] ?? 0) + padding;
+    }
+    apply();
+    render();
+  }
+  let moved = false;
+  let drag: { key?: string; start: Point; origin: Point; card: HTMLElement | null } | undefined;
+  node.onpointerdown = (e) => {
+    moved = false;
+    if (
+      e.button > 1 ||
+      !(e.target instanceof Element) ||
+      e.target.closest(".floating,.crumb,.empty,.connection")
+    )
+      return;
+    const card = handMode || e.button === 1 ? null : e.target.closest<HTMLElement>(".stage");
+    if (!handMode && e.target.closest(".terminal")) return;
+    const key = card?.dataset.node;
+    const origin = key ? boxes.get(key) : pan;
+    if (!origin) return;
+    drag = {
+      ...(key ? { key } : {}),
+      card,
+      origin: { ...origin },
+      start: { x: e.clientX, y: e.clientY },
+    };
+    (card ?? node).setPointerCapture(e.pointerId);
+  };
+  node.onpointermove = (e) => {
+    if (!drag) return;
+    const dx = e.clientX - drag.start.x,
+      dy = e.clientY - drag.start.y;
+    if (!moved && Math.hypot(dx, dy) < 4) return;
+    moved = true;
+    if (drag.card && drag.key) {
+      const pos = { x: drag.origin.x + dx / scale, y: drag.origin.y + dy / scale };
+      Object.assign(boxes.get(drag.key) ?? {}, pos);
+      center(drag.card, pos.x, pos.y);
+      redraw();
+    } else {
+      pan = { x: drag.origin.x + dx, y: drag.origin.y + dy };
+      apply();
+    }
+  };
+  node.onpointerup = () => {
+    const key = drag?.key;
+    drag = undefined;
+    if (!moved || !key) return;
+    const origin = origins.get(key),
+      box = boxes.get(key);
+    if (origin && box && !model.run && validate(model.text).data) {
+      const text = positionStage(model.text, path, key, {
+        x: box.x - origin.x,
+        y: box.y - origin.y,
+      });
+      if (validate(text).data) send(Msg.Edit({ text }));
+    } else layout();
+  };
+  node.onpointercancel = () => {
+    drag = undefined;
+    layout();
+  };
+  node.onwheel = (e) => {
+    e.preventDefault();
+    if (e.ctrlKey || e.metaKey) scaleBy(Math.exp(-e.deltaY * 0.01));
+    else {
+      pan.x -= e.deltaX;
+      pan.y -= e.deltaY;
+      apply();
+    }
+  };
+  const observer = new ResizeObserver(layout);
+  observer.observe(node);
+  return {
+    update: (m: Model) => {
+      const old = model;
+      model = m;
+      const data = validate(m.visible).data;
+      if (!data) return;
+      const nextPath = m.run?.path ?? m.scope;
+      const changed = JSON.stringify(nextPath) !== JSON.stringify(path);
+      path = nextPath;
+      scope = scopeAt(data, path);
+      const keys = scope ? ["start", ...Object.keys(scope.stages), "end"] : [];
+      const before = JSON.stringify([...positions]);
+      positions.clear();
+      if (scope)
+        for (const [key, stage] of Object.entries(scope.stages)) {
+          const pos = stage[positionKey];
+          if (isOffset(pos)) positions.set(key, pos);
+        }
+      reset.hidden = !positions.size || !!m.run;
+      node.classList.toggle("readonly", !!m.run || m.text !== m.visible);
+      if (
+        changed ||
+        JSON.stringify(order) !== JSON.stringify(keys) ||
+        !old ||
+        before !== JSON.stringify([...positions])
+      ) {
+        const preserve =
+          old && !changed && JSON.stringify(keys) === JSON.stringify(order) && positions.size > 0;
+        const view = { pan, scale };
+        order = keys;
+        layout();
+        if (preserve) {
+          pan = view.pan;
+          scale = view.scale;
+          apply();
+        }
+      } else if (old.visible !== m.visible || old.run !== m.run) render();
+      crumb.replaceChildren();
+      if (path.length)
+        crumb.append(
+          button(
+            "Root",
+            "Layers",
+            () => {
+              if (!m.run) send(Msg.OpenScope({ scope: [] }));
+            },
+            "secondary",
+          ),
+          el("span", "", path.join(" / ")),
+        );
+      if (m.addRequest !== lastRequest) {
+        lastRequest = m.addRequest;
+        openInspector(m.text, path, scope, "", send);
+      }
+    },
+    destroy: () => observer.disconnect(),
+  };
+}
