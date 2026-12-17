@@ -1,9 +1,13 @@
 import "./parallel.css";
+import { drawTriggers, triggerHeight, triggerPitch } from "./triggerView";
+import { filesFor, triggerGroups, type TriggerGroup } from "./warp/triggers";
+import { arrow, connector, ports } from "./connections";
 import { Schema } from "effect";
 import { positionKey, positionStage, resetPositions } from "./edits";
 import { illustration, stageArt } from "./art";
 import { button, el } from "./dom";
-import { branches, scopeAt, title, validate, type Scope } from "./factory";
+import { nestedDiagram, diagramHeight, nestedHeader } from "./nestedDiagram";
+import { branches, nestedScope, scopeAt, title, validate, type Scope } from "./factory";
 import { svg } from "./icons";
 import { Msg, type Model, type Send } from "./model";
 import {
@@ -16,6 +20,7 @@ import {
   type Parallel,
 } from "./parallel";
 import { drawColumns, routeBadge } from "./parallelView";
+import { createRoutePreview, outcomes } from "./routePreview";
 import { openInspector } from "./inspector";
 
 const offset = Schema.Struct({ x: Schema.Finite, y: Schema.Finite });
@@ -25,22 +30,6 @@ const center = (node: HTMLElement, x: number, y: number) => {
   node.style.left = x + "px";
   node.style.top = y + "px";
 };
-function rounded(points: Point[]) {
-  let d = "M" + points[0].x + " " + points[0].y;
-  for (let i = 1; i < points.length - 1; i++) {
-    const p = points[i],
-      a = points[i - 1],
-      b = points[i + 1];
-    function near(q: Point) {
-      const f = Math.min(0.5, 16 / (Math.hypot(q.x - p.x, q.y - p.y) || 1));
-      return p.x + (q.x - p.x) * f + " " + (p.y + (q.y - p.y) * f);
-    }
-    d += " L" + near(a) + " Q" + p.x + " " + p.y + " " + near(b);
-  }
-  const end = points[points.length - 1];
-  return d + " L" + end.x + " " + end.y;
-}
-const ns = "http://www.w3.org/2000/svg";
 function drawEdge(
   layer: HTMLElement,
   from: Box,
@@ -52,60 +41,28 @@ function drawEdge(
   active: boolean,
   insert: () => void,
   description: string,
-  kind?: "fork" | "merge" | "main",
+  port: { start: number; end: number } | undefined,
+  kind?: "fork" | "merge" | "main" | "trace",
 ) {
-  const wire = document.createElementNS(ns, "svg");
-  const path = document.createElementNS(ns, "path");
-  const head = document.createElementNS(ns, "path");
-  const dot = document.createElementNS(ns, "circle");
-  let x: number,
-    y: number,
-    angle = 0;
-  let points: Point[];
-  if (!side && to.y - from.y > (from.h + to.h) / 2 + 8) {
-    const a = from.y + from.h / 2,
-      b = to.y - to.h / 2 - 2;
-    const bend = kind === "fork" ? a + 12 : kind === "merge" ? b - 16 : (a + b) / 2;
-    x = kind === "fork" ? to.x : kind === "merge" ? from.x : (from.x + to.x) / 2;
-    y = kind === "fork" ? b - 9 : kind === "merge" ? b - 25 : bend;
-    points = [
-      { x: from.x, y: a },
-      { x: from.x, y: bend },
-      { x: to.x, y: bend },
-      { x: to.x, y: b },
-    ];
-  } else {
-    side ||= 1;
-    const self = from === to;
-    const a = from.x + (side * from.w) / 2,
-      b = to.x + side * (to.w / 2 + 2);
-    x =
-      (side > 0 ? Math.max(a, b, rail) : Math.min(a, b, -rail)) +
-      side * ((rail < 150 ? 76 : 119) + lane * (rail < 150 ? 9 : 19));
-    const y1 = from.y + (self ? 17 : 0),
-      y2 = to.y - (self ? 17 : 0);
-    y = (y1 + y2) / 2;
-    points = [
-      { x: a, y: y1 },
-      { x, y: y1 },
-      { x, y: y2 },
-      { x: b, y: y2 },
-    ];
-    angle = 90 * side;
-  }
-  const end = points[points.length - 1];
-  path.setAttribute("d", rounded(points));
-  head.setAttribute("d", "M-4.5 -7L0 0L4.5 -7");
-  head.setAttribute("transform", "translate(" + end.x + " " + end.y + ") rotate(" + angle + ")");
-  dot.setAttribute("cx", String(points[0].x));
-  dot.setAttribute("cy", String(points[0].y));
-  dot.setAttribute("r", "3.3");
-  wire.classList.add("wire");
+  if (!side && to.y - from.y <= (from.h + to.h) / 2 + 8) side = 1;
+  const narrow = rail < 150;
+  const extent = Math.max(side * from.x + from.w / 2, side * to.x + to.w / 2, rail);
+  const xRail =
+    kind === "trace" ? rail : side * (extent + (narrow ? 82 : 116) + lane * (narrow ? 12 : 22));
+  const route = connector(from, to, side, xRail, port, kind);
+  const { x, y } = route.center;
+  const { wire, path } = arrow(route);
   if (side < 0) wire.classList.add("loop");
   if (active) wire.classList.add("live");
-  wire.append(path, head, dot);
+
   const group = el("div", "connection");
   if (side) group.classList.add("side");
+  if (kind === "trace") {
+    group.classList.add("trace-only");
+    group.append(wire);
+    layer.append(group);
+    return group;
+  }
   const hit = path.cloneNode();
   if (hit instanceof SVGElement) {
     hit.classList.add("hit");
@@ -133,7 +90,13 @@ function drawEdge(
       label,
     );
     pill.title = label;
-    center(pill, x, y);
+    if (side) group.dataset.hint = label;
+    add.setAttribute("aria-description", label);
+    if (!side) {
+      // Keep the entire forward curve visible, including the insertion point.
+      pill.classList.add("beside");
+      center(pill, Math.max(route.source.x, route.tip.x) + 16, y + 3);
+    } else center(pill, x, y);
     group.append(pill);
   }
   return group;
@@ -145,7 +108,10 @@ export function createCanvas(node: HTMLElement, send: Send) {
     badges = el("div", "badges"),
     edges = el("div", "edges"),
     nodes = el("div", "nodes");
-  scene.append(columns, edges, nodes, badges);
+  const triggers = el("div", "trigger-layer");
+  let sources: TriggerGroup[] = [];
+  let bundle: ReturnType<typeof filesFor> | undefined;
+  scene.append(columns, edges, nodes, badges, triggers);
   const hint = el("div", "route-hint");
   hint.hidden = true;
   function showHint(target: Element | null) {
@@ -177,10 +143,13 @@ export function createCanvas(node: HTMLElement, send: Send) {
   scene.addEventListener("focusin", hintFor);
   scene.onpointerleave = () => showHint(null);
   scene.addEventListener("focusout", () => showHint(null));
-  const select = button("Select", "MousePointer2", () => setHand(false)),
-    hand = button("Pan", "Hand", () => setHand(true));
+  const select = button("Select", "MousePointer2", () => setMode("select")),
+    explore = button("Explore routes", "GitBranch", () =>
+      setMode(exploring ? "select" : "explore"),
+    ),
+    hand = button("Pan", "Hand", () => setMode("pan"));
   const tools = el("div", "floating modes");
-  tools.append(select, hand);
+  tools.append(select, hand, explore);
   const zoom = el("div", "floating zoom");
   const percent = button(
     "Reset zoom",
@@ -218,7 +187,8 @@ export function createCanvas(node: HTMLElement, send: Send) {
   }
   let pan = { x: 0, y: 0 },
     scale = 1,
-    handMode = false;
+    handMode = false,
+    exploring = false;
   const origins = new Map<string, Point>(),
     positions = new Map<string, Point>(),
     boxes = new Map<string, Box>();
@@ -227,15 +197,51 @@ export function createCanvas(node: HTMLElement, send: Send) {
     path: readonly string[] = [],
     order: string[] = [];
   const cards = new Map<string, HTMLElement>();
+  const expanded = new Set<string>();
   let lastRequest = 0;
-  function setHand(on: boolean) {
-    handMode = on;
-    node.classList.toggle("pan", on);
-    select.classList.toggle("chosen", !on);
-    hand.classList.toggle("chosen", on);
+  const preview = createRoutePreview(node, scene, follow);
+  function setMode(mode: "select" | "pan" | "explore") {
+    preview.clear();
+    handMode = mode === "pan";
+    exploring = mode === "explore";
+    node.classList.toggle("pan", handMode);
+
+    for (const [control, active] of [
+      [select, mode === "select"],
+      [hand, handMode],
+      [explore, exploring],
+    ] as const) {
+      control.classList.toggle("chosen", active);
+      control.setAttribute("aria-pressed", String(active));
+    }
   }
-  setHand(false);
+  setMode("select");
+  function follow(key: string) {
+    if (!cards.has(key) && graph) {
+      focused = graph.lanes.find((lane) => lane.keys.includes(key))?.keys[0];
+      overview = true;
+      layout();
+    }
+    const card = cards.get(key);
+    if (!card || !scope) return;
+    const rect = card.getBoundingClientRect();
+    const area = node.getBoundingClientRect();
+    if (
+      rect.left < area.left ||
+      rect.top < area.top ||
+      rect.right > area.right ||
+      rect.bottom > area.bottom
+    ) {
+      pan.x += (area.left + area.right - rect.left - rect.right) / 2;
+      pan.y += (area.top + area.bottom - rect.top - rect.bottom) / 2;
+      apply();
+    }
+    card.focus({ preventScroll: true });
+    preview.show(key, card, outcomes(scope, graph, key), cards, true);
+    if (key === "end") card.classList.add("arrived");
+  }
   function apply() {
+    preview.clear();
     hint.hidden = true;
     scene.style.transform = "translate(" + pan.x + "px," + pan.y + "px) scale(" + scale + ")";
     node.style.backgroundPosition = pan.x + "px " + pan.y + "px";
@@ -269,21 +275,24 @@ export function createCanvas(node: HTMLElement, send: Send) {
       }
     return routes;
   }
-  function focusRoutes(key?: string) {
-    edges.classList.toggle("highlight", !!key);
-    for (const child of edges.querySelectorAll<HTMLElement>(".connection"))
-      child.classList.toggle("outgoing", child.dataset.from === key);
-  }
   function redraw() {
     edges.replaceChildren();
     badges.replaceChildren();
     hint.hidden = true;
-    edges.classList.remove("highlight");
+    preview.reset();
     const current = scope;
+    drawTriggers(triggers, sources, boxes, cards, send, model.text !== model.visible);
+    for (const pin of nodes.querySelectorAll<HTMLButtonElement>(".stage-trigger"))
+      pin.disabled = model.text !== model.visible;
     if (!current) return;
+    const offsets = ports(current, boxes, graph);
+    for (const card of cards.values()) card.classList.remove("edge-source", "edge-target");
     const visited = model.run?.history.filter((k) => order.includes(k)) ?? [];
     const last = visited.at(-1);
     const layout = graph ? [] : lanes();
+    const exitGutter = graph
+      ? Math.max(...[...boxes.values()].map((box) => box.x + box.w / 2)) + 11
+      : 0;
     const rail = node.clientWidth < 600 ? 129 : 168;
     edges.classList.toggle(
       "dense",
@@ -319,9 +328,36 @@ export function createCanvas(node: HTMLElement, send: Send) {
             live,
             insert,
           );
+          // Run shortcuts beside their lane. Shared exits use the outer gutter.
+          const side = kind === "return" ? -1 : 1;
+          const exit = graph.exits.includes(stage) || stage === "end";
+          const gutter = exit ? exitGutter : to.x + side * (to.w / 2 + 21);
+          const trace = drawEdge(
+            edges,
+            from,
+            to,
+            side,
+            "",
+            0,
+            gutter,
+            false,
+            insert,
+            "",
+            undefined,
+            "trace",
+          );
+          preview.connect(name, routeIndex, badge, trace);
+          const source = cards.get(name);
           const target = cards.get(stage);
-          badge.onpointerenter = badge.onfocus = () => target?.classList.add("destination");
-          badge.onpointerleave = badge.onblur = () => target?.classList.remove("destination");
+          badge.onpointerenter = badge.onfocus = () => {
+            if (source && !handMode && !exploring && !drag)
+              preview.show(name, source, outcomes(current, graph, name), cards);
+            target?.classList.add("route-point");
+          };
+          badge.onpointerleave = badge.onblur = () => {
+            target?.classList.remove("route-point");
+            preview.leave();
+          };
           return;
         }
         const j = order.indexOf(stage);
@@ -337,15 +373,28 @@ export function createCanvas(node: HTMLElement, send: Send) {
           live,
           insert,
           "Insert stage between " + title(name) + " and " + title(stage),
+          offsets.get(name)?.[routeIndex],
           kind,
         );
         group.dataset.from = name;
+        group.dataset.to = stage;
+        const mark = (on: boolean) => {
+          if (on && (handMode || drag)) return;
+          cards.get(name)?.classList.toggle("edge-source", on);
+          cards.get(stage)?.classList.toggle("edge-target", on);
+        };
+        group.onpointerenter = () => mark(true);
+        group.addEventListener("focusin", () => mark(true));
+        group.onpointerleave = () => mark(false);
+        group.addEventListener("focusout", () => mark(false));
+        preview.connect(name, routeIndex, group);
       });
     });
   }
   function edit(name: string) {
+    preview.clear();
     if (model.run || !validate(model.text).data) return;
-    send(Msg.Line({ line: validate(model.text).lines.get(name) ?? 0 }));
+    send(Msg.Line({ line: validate(model.text).lines.get(name) ?? 0, reveal: false }));
     openInspector(model.text, path, scope, name, send);
   }
   function render() {
@@ -371,8 +420,37 @@ export function createCanvas(node: HTMLElement, send: Send) {
       const card = el("button", s ? "stage" : "terminal " + name);
       center(card, box.x, box.y);
       card.dataset.node = name;
-      card.onpointerenter = card.onfocus = () => focusRoutes(name);
-      card.onpointerleave = card.onblur = () => focusRoutes();
+      const routes = outcomes(scope, graph, name);
+      const show = (pin = false) => {
+        if (!handMode && !drag) preview.show(name, card, routes, cards, pin);
+      };
+      if (routes.length) {
+        card.setAttribute(
+          "aria-description",
+          routes.map((r) => (r.when || "Always") + " → " + r.name).join(". ") +
+            ". Right arrow to explore.",
+        );
+        card.onkeydown = (event) => {
+          if (event.key === "ArrowRight") {
+            event.preventDefault();
+            show();
+            preview.focus();
+          }
+        };
+      }
+      // Replacing a diagram under a stationary cursor also fires pointerenter.
+      // Wait for real pointer movement before covering any part of the new graph.
+      card.onpointermove = (event) => {
+        if (event.pointerType !== "touch" && !exploring && !event.buttons) show();
+      };
+      card.onfocus = () => {
+        if (card.matches(":focus-visible")) show();
+      };
+      card.onpointerleave = preview.leave;
+      card.onblur = () => {
+        card.classList.remove("arrived");
+        preview.leave();
+      };
       card.style.width = box.w + "px";
       card.style.height = box.h + "px";
       const lane = graph?.lanes.find((l) => l.keys.includes(name));
@@ -384,37 +462,77 @@ export function createCanvas(node: HTMLElement, send: Send) {
       if (s) {
         const text = el("span", "stage-info");
         const worker = el("span", "worker");
-        worker.append(svg("Bot"), s.worker);
+        worker.append(svg(s.extends ? "Layers" : "Bot"), el("span", "", s.extends ?? s.worker));
+        if (s.extends) card.classList.add("imported");
         const heading = el("span", "stage-title", label);
         text.append(heading, worker);
-        card.append(illustration(stageArt(name, s["x-studio-icon"], !!s.stages)), text);
+        card.append(
+          illustration(stageArt(name, s["x-studio-icon"], !!s.stages || !!s.extends)),
+          text,
+        );
         if (s.gates) {
           const gate = el("span", "gate");
           gate.append(svg("LockKeyhole"), "Human gate");
           card.append(gate);
         }
-        if (s.stages) card.append(svg("Layers"));
-        card.append(
-          svg(
-            model.run?.history.includes(name) && model.run.node !== name
-              ? "CircleCheck"
-              : "Ellipsis",
-          ),
-        );
-        card.title =
-          label +
-          " · " +
-          (typeof s.prompt === "string" ? s.prompt : (s.prompt?.file ?? "Nested scope"));
+        if (s.stages) {
+          const count = Object.keys(s.stages).length;
+          const badge = el("span", "nested-count");
+          badge.append(
+            svg("Layers"),
+            String(count) + (graph ? "" : count === 1 ? " nested stage" : " nested stages"),
+          );
+          card.append(badge);
+        }
+        if (model.run?.history.includes(name) && model.run.node !== name)
+          card.append(svg("CircleCheck"));
+        else if (routes.length > 1 && !graph) {
+          const count = el("span", "fork-count");
+          count.append(svg("GitBranch"), String(routes.length));
+          card.append(count);
+        } else if (!s.stages) card.append(svg("Ellipsis"));
       } else {
         card.append(svg(name === "start" ? "Play" : "Flag"), label);
-        if (name === "end") card.disabled = true;
+        if (name === "start" && !graph) {
+          const owner = el("span", "orchestrator", scope.worker);
+          owner.title = "Orchestrated by " + scope.worker;
+          card.append(owner);
+          card.setAttribute(
+            "aria-description",
+            owner.title + ". " + (card.getAttribute("aria-description") ?? ""),
+          );
+        }
+        if (name === "end") {
+          card.setAttribute("aria-disabled", "true");
+          card.tabIndex = -1;
+        }
       }
       if (model.run?.node === name) card.classList.add("active");
       else if (model.run?.history.includes(name)) card.classList.add("done");
       card.onclick = (event) => {
-        if ((event.detail === 0 || !moved) && !handMode && name !== "end") edit(name);
+        if (handMode || name === "end" || (event.detail && moved)) return;
+        if (exploring || model.run) show(true);
+        else edit(name);
       };
-      nodes.append(card);
+      const inside = s && expanded.has(name) && nestedScope(s);
+      if (inside) {
+        const group = el("div", "nested-group");
+        center(group, box.x, box.y);
+        group.style.width = box.w + "px";
+        group.style.height = box.h + "px";
+        card.style.removeProperty("left");
+        card.style.removeProperty("top");
+        card.style.height = nestedHeader + "px";
+        const { view: map, pins } = nestedDiagram(inside, label, box, sources, send, () => {
+          if (!model.run && !handMode && validate(model.text).data) {
+            preview.clear();
+            send(Msg.OpenScope({ scope: [...path, name] }));
+          }
+        });
+        map.disabled = !!model.run || model.text !== model.visible;
+        group.append(card, map, ...pins);
+        nodes.append(group);
+      } else nodes.append(card);
       cards.set(name, card);
     }
     redraw();
@@ -428,8 +546,11 @@ export function createCanvas(node: HTMLElement, send: Send) {
     if (!model || !node.clientWidth) return;
     const height = node.clientHeight;
     const n = order.length - 2;
+    const sourceCount = sources.filter((g) => g.stage === "start").length;
+    const intake = sourceCount ? triggerHeight : 0;
     const narrow = node.clientWidth < 600;
     node.classList.toggle("narrow", narrow);
+    expanded.clear();
     columns.replaceChildren();
     node.classList.toggle("parallel", !!graph);
     if (graph && scope) {
@@ -453,23 +574,35 @@ export function createCanvas(node: HTMLElement, send: Send) {
       const reserve = compact ? 88 : 40;
       scale = Math.min(
         1.12,
-        (node.clientWidth - 24) / geometry.width,
-        Math.max(0.12, (height - reserve) / geometry.height),
+        (node.clientWidth - 24) / Math.max(geometry.width, sourceCount * triggerPitch),
+        Math.max(0.12, (height - reserve) / (geometry.height + intake)),
       );
-      pan = { x: 0, y: compact ? -24 : -6 };
+      pan = { x: 0, y: (compact ? -24 : -6) + (intake * scale) / 2 };
       apply();
       render();
       return;
     }
     const reserve = narrow ? 110 : 52;
     const room = height - reserve;
-    const hStage = Math.max(66, Math.min(78, (room - 76 - (n + 1) * 45) / n));
+    const hStage = Math.max(66, Math.min(78, (room - intake - 76 - (n + 1) * 45) / n));
     const wStage = narrow ? 258 : 336;
     const gaps = order.slice(0, -1).map((key, i) => {
       const to = key === "start" ? scope?.start.to : scope?.stages[key].to;
       return Array.isArray(to) && to.some((e) => e.stage === order[i + 1]) ? 50 : 30;
     });
-    const minTotal = n * hStage + 76 + gaps.reduce((a, b) => a + b, 0);
+    let remainingChildren = Math.max(0, 10 - n);
+    const heights = order.map((key) => {
+      const stage = scope?.stages[key];
+      if (!stage) return 38;
+      const count = Object.keys(stage.stages ?? {}).length;
+      if (count && count <= 6 && count <= remainingChildren && n <= 6) {
+        remainingChildren -= count;
+        expanded.add(key);
+        return diagramHeight(count);
+      }
+      return hStage;
+    });
+    const minTotal = intake + heights.reduce((a, b) => a + b, 0) + gaps.reduce((a, b) => a + b, 0);
     const padding = Math.max(0, Math.min(27, (room - minTotal) / (n + 1)));
     const total = minTotal + padding * (n + 1);
     const branched =
@@ -477,18 +610,46 @@ export function createCanvas(node: HTMLElement, send: Send) {
       (Array.isArray(scope.start.to) ||
         Object.values(scope.stages).some((s) => Array.isArray(s.to)));
     const laneCount = lanes().reduce((max, n) => Math.max(max, n), 0);
-    const width = branched ? (narrow ? 580 + 18 * laneCount : 780 + 38 * laneCount) : wStage + 55;
-    scale = scope ? Math.min(1.08, Math.max(0.22, room / total), node.clientWidth / width) : 1;
+    const width = branched
+      ? (narrow ? 580 + 24 * laneCount : 780 + 44 * laneCount) +
+        (expanded.size ? (narrow ? 32 : 78) : 0)
+      : wStage + (expanded.size ? (narrow ? 54 : 118) : 55);
+    scale = scope
+      ? Math.min(
+          1.08,
+          Math.max(0.22, room / total),
+          node.clientWidth / Math.max(width, sourceCount * triggerPitch + 16),
+        )
+      : 1;
     pan = { x: 0, y: narrow ? -21 : 0 };
     boxes.clear();
     origins.clear();
-    let y = -total / 2;
+    let y = -total / 2 + intake;
+    // A skipped stage sits to the left of the direct path. Keep chains aligned.
+    const skipped = new Set<string>();
+    if (scope)
+      for (const [i, key] of order.slice(0, -1).entries()) {
+        const choices = branches(key === "start" ? scope.start.to : scope.stages[key].to);
+        if (choices.length < 2) continue;
+        const next = choices
+          .map(({ stage }) => order.indexOf(stage))
+          .filter((j) => j > i + 1 && j < order.length - 1);
+        if (next.length && choices.some(({ stage }) => stage === order[i + 1]))
+          for (const id of order.slice(i + 1, Math.min(...next))) skipped.add(id);
+      }
     for (const [i, key] of order.entries()) {
       const term = key === "start" || key === "end";
-      const h = term ? 38 : hStage,
-        w = term ? 110 : wStage;
+      const h = heights[i],
+        w =
+          key === "start"
+            ? Math.min(wStage, 116 + (scope?.worker.length ?? 0) * 8)
+            : term
+              ? 110
+              : expanded.has(key)
+                ? wStage + (narrow ? 32 : 78)
+                : wStage;
       const delta = positions.get(key) ?? { x: 0, y: 0 };
-      const origin = { x: 0, y: y + h / 2 };
+      const origin = { x: skipped.has(key) ? (narrow ? -46 : -86) : 0, y: y + h / 2 };
       origins.set(key, origin);
       boxes.set(key, { w, h, x: origin.x + delta.x, y: origin.y + delta.y });
       y += h + (gaps[i] ?? 0) + padding;
@@ -500,14 +661,18 @@ export function createCanvas(node: HTMLElement, send: Send) {
   let drag: { key?: string; start: Point; origin: Point; card: HTMLElement | null } | undefined;
   node.onpointerdown = (e) => {
     moved = false;
+    if (e.target instanceof Element && e.target.closest(".route-preview")) return;
+    preview.clear();
     if (
       e.button > 1 ||
       !(e.target instanceof Element) ||
-      e.target.closest(".floating,.crumb,.empty,.connection,.lane button,.route-badge")
+      e.target.closest(".floating,.crumb,.empty,.connection,.lane button,.route-badge") ||
+      (!handMode && e.target.closest(".nested-map,.trigger-entry"))
     )
       return;
     const card = handMode || e.button === 1 ? null : e.target.closest<HTMLElement>(".stage");
     if (!handMode && e.target.closest(".terminal")) return;
+    if (exploring && card) return;
     const key = card?.dataset.node;
     const origin = key ? boxes.get(key) : pan;
     if (!origin) return;
@@ -528,7 +693,7 @@ export function createCanvas(node: HTMLElement, send: Send) {
     if (drag.card && drag.key) {
       const pos = { x: drag.origin.x + dx / scale, y: drag.origin.y + dy / scale };
       Object.assign(boxes.get(drag.key) ?? {}, pos);
-      center(drag.card, pos.x, pos.y);
+      center(drag.card.closest<HTMLElement>(".nested-group") ?? drag.card, pos.x, pos.y);
       redraw();
     } else {
       pan = { x: drag.origin.x + dx, y: drag.origin.y + dy };
@@ -554,6 +719,7 @@ export function createCanvas(node: HTMLElement, send: Send) {
     layout();
   };
   node.onwheel = (e) => {
+    if (e.target instanceof Element && e.target.closest(".route-preview")) return;
     e.preventDefault();
     const stack = e.target instanceof Element && e.target.closest(".route-badges");
     if (stack && stack.scrollHeight > stack.clientHeight) stack.scrollTop += e.deltaY;
@@ -575,11 +741,31 @@ export function createCanvas(node: HTMLElement, send: Send) {
       const nextPath = m.run?.path ?? m.scope;
       const changed = JSON.stringify(nextPath) !== JSON.stringify(path);
       path = nextPath;
+      const files = filesFor(data);
+      const bundleChanged = bundle !== files;
+      if (bundleChanged || changed) {
+        bundle = files;
+        sources = triggerGroups(files).filter(
+          (group) => group.stage !== "start" || path.length === 0,
+        );
+      }
+      const previousScope = scope;
       scope = scopeAt(data, path);
       const keys = scope ? ["start", ...Object.keys(scope.stages), "end"] : [];
       const previousGraph = graph;
       if (!old || old.visible !== m.visible || changed) graph = scope && parallelLayout(scope);
-      const structureChanged = JSON.stringify(previousGraph) !== JSON.stringify(graph);
+      const shape = (view?: Scope) =>
+        view && [
+          view.worker,
+          view.start.to,
+          ...Object.values(view.stages).map((s) => [s.to, Object.keys(s.stages ?? {}).length]),
+        ];
+      const structureChanged =
+        bundleChanged ||
+        JSON.stringify(previousGraph) !== JSON.stringify(graph) ||
+        (previousScope !== scope &&
+          !graph &&
+          JSON.stringify(shape(previousScope)) !== JSON.stringify(shape(scope)));
       if (changed || !graph?.lanes.some((l) => l.keys[0] === focused)) focused = undefined;
       if (changed || structureChanged) overview = false;
       const before = JSON.stringify([...positions]);
@@ -615,7 +801,12 @@ export function createCanvas(node: HTMLElement, send: Send) {
           scale = view.scale;
           apply();
         }
-      } else if (old.visible !== m.visible || old.run !== m.run) render();
+      } else if (
+        old.visible !== m.visible ||
+        old.run !== m.run ||
+        (old.text === old.visible) !== (m.text === m.visible)
+      )
+        render();
       crumb.replaceChildren();
       if (path.length)
         crumb.append(
@@ -634,6 +825,9 @@ export function createCanvas(node: HTMLElement, send: Send) {
         openInspector(m.text, path, scope, "", send);
       }
     },
-    destroy: () => observer.disconnect(),
+    destroy: () => {
+      observer.disconnect();
+      preview.destroy();
+    },
   };
 }

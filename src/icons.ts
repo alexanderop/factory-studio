@@ -17,6 +17,7 @@ const glyphs = {
     tint: "M3 5q5-1 9 1v14q-4-2-9-1Z",
   },
   Check: { line: "m4 12 5 5 11-11" },
+  Pencil: { line: "M4 15 16 3a2 2 0 0 1 3 0l2 2a2 2 0 0 1 0 3L9 20l-6 1 1-6Zm10-10 5 5" },
   ChevronDown: { line: "m5.5 9 6.5 6 6.5-6" },
   ChevronUp: { line: "m5.5 15 6.5-6 6.5 6" },
   CircleAlert: {
@@ -92,10 +93,8 @@ const glyphs = {
     line: "M2 7l10-5 10 5-10 5Zm0 5 10 5 10-5M2 17l10 5 10-5",
     tint: "M2 7l10-5 10 5-10 5Z",
   },
-  PanelLeft: {
-    line: "M5 4h14q3 0 3 3v10q0 3-3 3H5q-3 0-3-3V7q0-3 3-3Zm5 0v16",
-    tint: "M3 5h7v14H3Z",
-  },
+  Pointer: { line: "M4 3.5 21 11l-7.5 2.5L11 21Z" },
+  Code: { line: "m7 6-5.5 6L7 18m10-12 5.5 6-5.5 6M14 3l-4 18" },
   RotateCcw: { line: "M4 4v6h6M4 10a8.6 8.6 0 1 1 .5 6" },
   GitBranch: {
     line: "M5 3v12M8 18c8 0 10-2 10-8M8 18a3 3 0 1 1-6 0 3 3 0 1 1 6 0M21 7a3 3 0 1 1-6 0 3 3 0 1 1 6 0",

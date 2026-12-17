@@ -1,4 +1,4 @@
-export const feature = `schemaVersion: "0.1"
+export const feature = `schemaVersion: "0.2.0"
 name: Feature delivery
 
 repositories:
@@ -51,7 +51,7 @@ blueprint:
       prompt: Merge the change and publish.
       to: end
 `;
-export const blank = `schemaVersion: "0.1"
+export const blank = `schemaVersion: "0.2.0"
 name: Untitled factory
 repositories: []
 workerDefaults:
@@ -83,4 +83,61 @@ blueprint:
       worker: foreman
       prompt: Publish the release notes.
       to: end
+`;
+
+export const engineering = `schemaVersion: "0.2.0"
+name: Engineering review
+repositories:
+  - owner: acme
+    name: storefront
+workerDefaults:
+  model: claude-sonnet-4-5
+
+blueprint:
+  worker: foreman
+  start:
+    to:
+      - stage: research
+        when: Needs investigation
+      - stage: work
+        when: Already scoped
+  stages:
+    research:
+      worker: researcher
+      prompt: Reproduce the issue and document the expected behavior.
+      to: work
+    work:
+      worker: tech-lead
+      start:
+        to: design
+      stages:
+        design:
+          worker: tech-lead
+          prompt: Describe the smallest change that meets the acceptance criteria.
+          to: build
+        build:
+          worker: developer
+          prompt: Implement the change and cover it with a regression test.
+          to: checks
+        checks:
+          worker: tester
+          prompt: Run the tests and compare the results with the acceptance criteria.
+          to:
+            - stage: end
+              when: All checks pass
+            - stage: build
+              when: Tests fail
+      to: review
+    review:
+      worker: reviewer
+      prompt: Summarize the patch and test evidence for the maintainer.
+      gates:
+        signoff:
+          prompt: Is this change ready to merge?
+          outputs: Approve or explain the requested changes.
+      to:
+        - stage: end
+          when: Approved
+        - stage: work
+          when: Changes requested
 `;

@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { blank, feature, nested } from "./examples";
+import { blank, engineering, feature, nested } from "./examples";
 import { validate } from "./factory";
 import { insertStage, insertionPoints, removeStage, updateStage } from "./edits";
 import { advance, describe as current, start } from "./simulation";
 function read(text: string) {
   const report = validate(text);
   expect(report.issues).toEqual([]);
-  if (!report.data?.blueprint) throw new Error("Missing workflow");
+  if (!report.data?.blueprint || "extends" in report.data.blueprint)
+    throw new Error("Missing workflow");
   return report.data.blueprint;
 }
 describe("factory.yaml", () => {
@@ -15,7 +16,7 @@ describe("factory.yaml", () => {
   });
   it.each([
     [feature + "name: Second", "unique"],
-    [feature.replace('"0.1"', "0.1"), "string"],
+    [feature.replace('"0.2.0"', "0.1"), "string"],
     [feature + "typo: 1", "Unknown field"],
     [feature.replace("to: triage", "to: end"), "sibling"],
     [feature.replace("to: end", "to: plan"), "No path"],
@@ -57,6 +58,23 @@ describe("factory.yaml", () => {
   });
 });
 describe("simulation", () => {
+  it("can skip research, retry a failed build and return from Work for signoff", () => {
+    const data = validate(engineering).data;
+    if (!data) throw new Error("Invalid Engineering review starter");
+    let run = start();
+    const step = (answer?: string) => {
+      run = advance(data, run, answer);
+      return run.node;
+    };
+    expect(step("work")).toBe("work");
+    expect([step(), step(), step(), step()]).toEqual(["start", "design", "build", "checks"]);
+    expect(step("build")).toBe("build");
+    expect([step(), step("end"), step(), step()]).toEqual(["checks", "end", "work", "review"]);
+    expect(current(data, run).gate?.[0]).toBe("signoff");
+    step("Approve");
+    expect(step("end")).toBe("end");
+    expect(current(data, run).done).toBe(true);
+  });
   it("resolves ordered gates and waits for a decision on each conditional path", () => {
     const data = validate(feature).data;
     if (!data) throw new Error("Invalid factory");

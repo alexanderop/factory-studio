@@ -109,3 +109,29 @@ describe("factory completions", () => {
     expect(labels("schemaVersion:¦", false)).toEqual([]);
   });
 });
+
+describe("versioned completions", () => {
+  it("offers current hook settings and preserves legacy boundaries", () => {
+    expect(apply("schemaVersion: ¦", "0.2.0")).toBe('schemaVersion: "0.2.0"');
+    for (const version of ['"0.1"', "v1alpha1"]) {
+      const prefix = "schemaVersion: " + version + "\n";
+      expect(labels(prefix + "¦")).not.toContain("hooks");
+      expect(labels(prefix + "workerDefaults:\n  ¦")).not.toContain("hooks");
+      expect(labels(prefix + "blueprint:\n  stages:\n    build:\n      ¦")).not.toContain(
+        "extends",
+      );
+    }
+    expect(labels("workerDefaults:\n  ¦")).toContain("hooks");
+    expect(labels("hooks:\n  - repository: {¦}")).toContain("owner");
+    expect(labels("hooks:\n  - onAsk: ¦")).toEqual(["deny", "fail_run"]);
+    expect(labels("hooks:\n  - format: ¦")).toContain("cursor");
+  });
+  it("separates imported and inline fields", () => {
+    expect(labels("blueprint:\n  extends: ¦")).toContain("warp/core@^1");
+    const keys = labels("blueprint:\n  stages:\n    build:\n      extends: warp/core@^1\n      ¦");
+    for (const key of ["params", "staffing", "workers", "gateOverrides", "to"])
+      expect(keys).toContain(key);
+    for (const key of ["worker", "prompt", "start", "stages"]) expect(keys).not.toContain(key);
+    expect(labels("blueprint:\n  worker: foreman\n  ¦")).not.toContain("extends");
+  });
+});

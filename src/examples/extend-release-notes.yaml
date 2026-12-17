@@ -1,0 +1,22 @@
+schemaVersion: "0.2.0"
+name: Extend release notes
+repositories:
+  - owner: acme
+    name: website
+workerDefaults:
+  model: claude-sonnet-4-5
+
+blueprint:
+  # Demo reference. Studio uses the Release notes blueprint from the guide.
+  # A live factory needs a published component that your runtime can access.
+  extends: warp/demo-release-notes@1.0.0
+
+  # Keep Draft and all routes. Give Review to the documentation editor.
+  staffing:
+    review: docs-editor
+
+  # Replace just the question. The shared gate still expects Approve or revise.
+  gateOverrides:
+    review:
+      signoff:
+        prompt: Do the notes explain how to migrate from the previous release?

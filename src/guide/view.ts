@@ -1,12 +1,12 @@
 import { Msg, type Model } from "../model";
 import { art, icon, tool, type H } from "../view";
 import { tokensFor } from "../yaml/tokens";
-import { chapters, steps, releaseNotes } from "./chapters";
+import { currentExamples } from "../examples/current";
+import { chapters, steps, releaseNotes, whatsNewPage } from "./chapters";
 import { reference } from "./reference";
-import { specSource } from "../spec/source";
+import { specSource, specChanges } from "../spec/source";
 import "./guide.css";
 
-const groups: Record<number, string> = { 0: "Getting started", 2: "Core concepts", 9: "Reference" };
 const jump = (page: number) => Msg.Guide({ page });
 function prose(h: H, text: string) {
   return h.p.children(text.split("`").map((part, i) => (i % 2 ? h.code(part) : part)));
@@ -36,6 +36,46 @@ function code(h: H, text: string, copied: string, excerpt?: string) {
         .children(icon(h, copied === "Copied" ? "Check" : "Copy"), copied || "Copy full YAML"),
     ),
     h.pre.class("editor").children(parts),
+  );
+}
+
+function newFeatures(h: H) {
+  return h.button
+    .class("release-link")
+    .on("click", jump(whatsNewPage))
+    .children(
+      icon(h, "Flag"),
+      h.strong(chapters[whatsNewPage].title),
+      h.span("Hooks and shared components"),
+      icon(h, "ArrowRight"),
+    );
+}
+
+function versionChange(h: H) {
+  return h.div
+    .class("version-change")
+    .children(
+      h.code('schemaVersion: "0.1"'),
+      icon(h, "ArrowRight"),
+      h.code('schemaVersion: "0.2.0"'),
+    );
+}
+
+function tryExamples(h: H) {
+  return h.div.class("topic", "release-examples").children(
+    h.h3("Try the new features"),
+    h.p(
+      "Opening an example stops playback and replaces your draft. Undo restores the previous YAML.",
+    ),
+    currentExamples.map(({ name, description, text }) =>
+      h.button
+        .attr("aria-label", "Open " + name)
+        .on("click", Msg.Replace({ text }))
+        .children(h.span.children(h.strong(name), description), icon(h, "ArrowRight")),
+    ),
+    h.a
+      .attrs({ href: specChanges, target: "_blank", rel: "noreferrer" })
+      .children("Compare 0.1 and 0.2.0 on GitHub", icon(h, "ArrowUpRight")),
   );
 }
 
@@ -76,8 +116,14 @@ function walkthrough(h: H, index: number, copied: string) {
   );
 }
 function results(h: H, query: string) {
-  const terms = query.toLowerCase().split(/\s+/);
-  const match = (s: string) => terms.every((t) => s.toLowerCase().includes(t));
+  const normalize = (s: string) => s.toLowerCase().replace(/[’']/g, "");
+  const terms = normalize(query)
+    .replace(/\bv(?=\d+\.)/g, "")
+    .split(/\s+/);
+  const match = (s: string) => {
+    const text = normalize(s);
+    return terms.every((t) => text.includes(t));
+  };
   const hits = query
     ? chapters.flatMap((c, i) =>
         match([c.label, c.title, c.intro, ...(c.sections ?? []).flat()].join(" ")) ? [i] : [],
@@ -111,7 +157,7 @@ function results(h: H, query: string) {
         h.small(
           fields.length +
             (fields.length === 1 ? " field" : " fields") +
-            " · Open Factory Spec v0.1",
+            " · Open Factory Spec v0.2.0",
         ),
         fields.map((f) =>
           h.section.children(
@@ -141,7 +187,7 @@ export function guide(h: H, state: NonNullable<Model["guide"]>, copied: string) 
       h.div.class("dialog-head").children(
         icon(h, "BookOpen"),
         h.strong("Open Factory Spec"),
-        h.span.class("spec-tag").children("v0.1"),
+        h.span.class("spec-tag").children("v0.2.0"),
         h.span.class("grow"),
         h.a
           .attrs({
@@ -179,7 +225,7 @@ export function guide(h: H, state: NonNullable<Model["guide"]>, copied: string) 
           h.nav.attr("aria-label", "Guide sections").children(
             chapters.map((c, i) =>
               h.div.children(
-                groups[i] && h.small(groups[i]),
+                c.group && h.small(c.group),
                 h.button
                   .attr("aria-current", !query && page === i ? "page" : "false")
                   .on("click", jump(i))
@@ -198,10 +244,18 @@ export function guide(h: H, state: NonNullable<Model["guide"]>, copied: string) 
               : h.div.children(
                   h.h2(chapter.title),
                   prose(h, chapter.intro),
+                  page === 0 && newFeatures(h),
                   page === 0 && walkthrough(h, step, copied),
-                  chapter.sections?.map(([heading, text]) =>
-                    h.div.class("topic").children(h.h3(heading), prose(h, text)),
+                  chapter.sections?.map(([heading, text], i) =>
+                    h.div
+                      .class("topic")
+                      .children(
+                        h.h3(heading),
+                        prose(h, text),
+                        page === whatsNewPage && i === 0 && versionChange(h),
+                      ),
                   ),
+                  page === whatsNewPage && tryExamples(h),
                   chapter.sample && code(h, chapter.sample, copied),
                   !next && results(h, ""),
                   next &&

@@ -1,3 +1,4 @@
+import { parse } from "yaml";
 import { describe, it, expect } from "vitest";
 import { validate } from "../factory";
 import contents from "./companions.json";
@@ -14,6 +15,26 @@ describe("Warp factory library", () => {
     expect(result.data?.name).toBe(item.name);
     for (const file of item.files) expect(contents[file.index].length).toBeGreaterThan(0);
     expect(item.files.some((f) => f.detail === "FOREMAN")).toBe(true);
+  });
+  it("routes the same events to the same targets as the bundled automation files", () => {
+    for (const item of catalog.items) {
+      for (const file of item.files) {
+        if (!file.name.endsWith("/automation.md")) continue;
+        const { triggers, stage, worker, agent } = parse(
+          contents[file.index].split(/^---\s*$/m)[1],
+        );
+        expect(file, item.name + " / " + file.name).toMatchObject({
+          automation: {
+            triggers: triggers.map(({ provider, event }: { provider: string; event: string }) => ({
+              provider,
+              event,
+            })),
+            ...(stage && { stage }),
+            ...((worker ?? agent) && { worker: worker ?? agent }),
+          },
+        });
+      }
+    }
   });
   it("keeps Warp fields out of Open Factory Spec", () => {
     const text = catalog.items[0].text;

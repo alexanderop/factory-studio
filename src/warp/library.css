@@ -336,17 +336,6 @@
 .edges.dense .side .wire.live {
   opacity: 1;
 }
-.edges.highlight .connection:not(.outgoing) {
-  opacity: 0.22;
-}
-.edges.highlight .outgoing .wire {
-  opacity: 1;
-  color: #b1a3ff;
-  stroke-width: 2;
-}
-.edges.highlight .outgoing .edge-label {
-  border-color: #6f5f9e;
-}
 .connection:hover .wire {
   color: #b4a9ff;
 }

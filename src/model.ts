@@ -25,12 +25,11 @@ export const Model = Schema.Struct({
   completeRequest: Schema.Number,
   line: Schema.Number,
   revision: Schema.Number,
-  mobileCanvas: Schema.Boolean,
+  showCode: Schema.Boolean,
   shared: Schema.Boolean,
   brokenLink: Schema.Boolean,
   share: Schema.NullOr(Schema.Struct({ link: Schema.String, error: Schema.String })),
   copied: Schema.String,
-  fullscreen: Schema.Boolean,
 });
 export type Model = typeof Model.Type;
 export const Msg = UiSchema.TaggedEnum({
@@ -44,7 +43,7 @@ export const Msg = UiSchema.TaggedEnum({
   Answer: { answer: Schema.String },
   Speed: {},
   OpenScope: { scope: Schema.Array(Schema.String) },
-  Line: { line: Schema.Number },
+  Line: { line: Schema.Number, reveal: Schema.Boolean },
   AddStage: {},
   Examples: {},
   OpenAgent: {},
@@ -64,8 +63,7 @@ export const Msg = UiSchema.TaggedEnum({
   Filter: { filter: Schema.String },
   Menu: {},
   Errors: {},
-  TogglePanel: {},
-  Fullscreen: {},
+  View: { code: Schema.Boolean },
   Share: {},
   ShareReady: { link: Schema.String, error: Schema.String },
   CopyLink: {},

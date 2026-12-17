@@ -36,14 +36,22 @@ const items = roots
         const name = path.slice(dir.length);
         const content = read(path);
         let detail = "";
+        let automation;
         if (name.endsWith("/worker.md") || name.endsWith("/automation.md")) {
           const data = parse(content.split(/^---\s*$/m)[1]);
+          if (data.triggers) {
+            automation = {
+              triggers: data.triggers.map(({ provider, event }) => ({ provider, event })),
+              stage: data.stage,
+              worker: data.worker ?? data.agent,
+            };
+          }
           detail =
             data.triggers?.map((t) => t.provider + " · " + t.event).join(", ") ??
             data.workerRole ??
             "";
         }
-        return { name, detail, index: contents.push(content) - 1 };
+        return { name, detail, index: contents.push(content) - 1, automation };
       });
     return {
       id,

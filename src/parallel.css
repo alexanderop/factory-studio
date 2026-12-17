@@ -35,10 +35,6 @@
   font-size: 0;
   gap: 0;
 }
-.parallel .stage.destination {
-  border-color: #beb4ff;
-  box-shadow: 0 0 0 3px #a090ff44;
-}
 .lane {
   position: absolute;
   border: 1px solid color-mix(in srgb, var(--accent) 25%, #151519);

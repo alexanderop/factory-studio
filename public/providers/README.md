@@ -1,0 +1,1 @@
+Provider marks from [SVG Logos](https://github.com/gilbarbara/logos/tree/875d71c5a8e4aa90a33f8b3ea15b8945de9cc183/logos) are bundled unchanged for offline display. Microsoft Teams, Linear, Slack, GitHub and Jira logos belong to their respective owners. They identify example automation sources.

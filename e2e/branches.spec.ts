@@ -37,9 +37,11 @@ test("a large factory aligns equivalent stages and preserves the exact insertion
   page,
 }) => {
   await page.goto("/");
+  await page.getByRole("button", { name: "YAML", exact: true }).click();
   await page.getByRole("textbox", { name: "Factory YAML" }).focus();
   await page.keyboard.press("ControlOrMeta+a");
   await page.keyboard.insertText(await sketchcast());
+  await page.getByRole("button", { name: "Blueprint", exact: true }).click();
   const builds = page.getByRole("button", { name: /^Edit Build · / });
   await expect(builds).toHaveCount(3);
   const cards = await builds.evaluateAll((nodes) =>
@@ -60,11 +62,11 @@ test("a large factory aligns equivalent stages and preserves the exact insertion
   await expect(page.getByText("rework → Feature build", { exact: true })).toBeVisible();
   await route.click();
   const dialog = page.getByRole("dialog");
-  await expect(dialog.getByLabel("Insert between")).toHaveValue(
+  await expect(dialog.getByRole("combobox", { name: "Insert between" })).toHaveText(
     "Feature checks → Feature build · rework",
   );
   await dialog.getByLabel("Stage name").fill("Repair");
-  await dialog.getByLabel("Prompt").fill("Inspect failures");
+  await dialog.getByRole("textbox", { name: "Prompt", exact: true }).fill("Inspect failures");
   await dialog.getByRole("button", { name: "Add stage" }).click();
   await expect(page.getByRole("button", { name: /^Edit Repair/ })).toBeVisible();
   const download = page.waitForEvent("download");

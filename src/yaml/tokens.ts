@@ -33,6 +33,7 @@ export type Help = {
 };
 export type Token = { from: number; to: number; kind: string; help: Help };
 export type FieldContext = {
+  legacy?: boolean;
   path: string;
   field: string;
   role: string;
@@ -55,6 +56,17 @@ const mapDescriptions: Record<string, string> = {
 function statusFor(ctx: FieldContext, parent: Schema, key: string): Status {
   if (parent.required?.includes(key)) return "Required";
   if (
+    (["blueprint", "blueprintStage"].includes(ctx.role) &&
+      [
+        "worker",
+        "extends",
+        "start",
+        "stages",
+        "workers",
+        "params",
+        "staffing",
+        "gateOverrides",
+      ].includes(key)) ||
     (ctx.field === "workerDefaults" && ["model", "harness"].includes(key)) ||
     (ctx.role === "blueprintStage" && ["prompt", "start", "stages"].includes(key)) ||
     (ctx.role === "mcpServerEntry" && ["url", "command"].includes(key)) ||
@@ -74,7 +86,7 @@ export function fieldHelp(ctx: FieldContext, parent: Schema, key: string, path: 
     status = "Extension";
     description = "Custom data defined by the tool that owns this extension.";
   } else if (parent.properties && Object.hasOwn(parent.properties, key)) {
-    schema = resolve(parent.properties[key]);
+    schema = resolve(parent.properties[key], ctx.legacy);
     status = statusFor(ctx, parent, key);
     if (Object.hasOwn(supplemental, path)) description = supplemental[path];
     if (key === "to")
@@ -82,8 +94,7 @@ export function fieldHelp(ctx: FieldContext, parent: Schema, key: string, path: 
         ? "Where this workflow starts. Choose a stage in the same scope or list conditions in order. You cannot start at ‘end’."
         : "Choose the next sibling stage or use ‘end’ to finish this scope. For multiple routes, list stage and when pairs in order.";
     if (ctx.role === "blueprint" && key === "worker")
-      description =
-        "Names the foreman worker that directs this workflow. Use its directory name from workers/.";
+      description = "Names the foreman worker that directs this workflow.";
     if (ctx.role === "blueprintStage" && key === "worker")
       description =
         "The worker that runs this stage. Using the enclosing worker runs it inline. A different worker starts a child run.";
@@ -93,7 +104,9 @@ export function fieldHelp(ctx: FieldContext, parent: Schema, key: string, path: 
     if (ctx.entry && key === "stage")
       description =
         "First stage to run if this condition matches. Choose a stage in this scope. Entry transitions cannot target ‘end’.";
-    if (key === "codeForge")
+    if (ctx.role === "requiredRepos/items" && key === "codeForge")
+      description = "Choose the forge if this repository name and owner appear on multiple forges.";
+    else if (key === "codeForge")
       description =
         "Hosting platform for this repository. Required when the factory lists more than one forge.";
     if (ctx.role === "blueprintStage" && ["start", "stages"].includes(key))
@@ -109,10 +122,36 @@ export function fieldHelp(ctx: FieldContext, parent: Schema, key: string, path: 
         "Use secret with a secretName, or environment to read credentials from the runtime.";
     if (key === "secrets" && !ctx.path)
       detail = "List names only. Keep secret values outside the YAML.";
-    if (key === "schemaVersion" && schema.const === "0.1")
-      detail = 'Use "0.1" in quotes so YAML reads a string.';
+    if (key === "schemaVersion" && schema.const !== "v1alpha1")
+      detail = ctx.legacy
+        ? 'Use "0.1" in quotes. Change to "0.2.0" before adding hooks or shared components.'
+        : 'Use "0.2.0" in quotes. This version adds hooks and shared components. Existing "0.1" files keep their original rules.';
+    if (key === "hooks")
+      detail =
+        ctx.field === "workerDefaults"
+          ? "New in 0.2.0. A worker can replace this list or clear it with hooks: []. Factory hooks still apply."
+          : "New in 0.2.0. These checks always follow the worker’s own hooks. Only the runtime executes them.";
+    if (key === "extends")
+      detail =
+        ctx.role === "blueprintStage"
+          ? "New in 0.2.0. Import a workflow such as warp/core@^1. Keep to for the return route. Omit worker, prompt, start and stages."
+          : "New in 0.2.0. Import the whole graph, for example warp/core@^1. Omit worker, start and stages. The runtime resolves them.";
+    if (key === "params")
+      detail =
+        "New in 0.2.0. Fill a named prompt parameter on an imported stage. The runtime checks the name and value.";
+    if (key === "staffing")
+      detail =
+        "New in 0.2.0. Reassign a single imported stage or use foreman to change the coordinator.";
+    if (key === "workers")
+      detail =
+        "New in 0.2.0. Replace a worker throughout this import. Omit the version in the key. The local worker must extend the same component.";
+    if (key === "gateOverrides")
+      detail =
+        "New in 0.2.0. Change an imported gate, remove it with null or add one with both prompt and outputs.";
+    if (key === "worker" && !ctx.legacy && ["blueprint", "blueprintStage"].includes(ctx.role))
+      detail = "Use a local worker or a versioned shared worker. Omit worker when using extends.";
   } else if (typeof parent.additionalProperties === "object") {
-    schema = resolve(parent.additionalProperties);
+    schema = resolve(parent.additionalProperties, ctx.legacy);
     status = Object.hasOwn(dynamicNames, ctx.field) ? dynamicNames[ctx.field] : "Entry";
     if (status === "Stage")
       detail = "Use a unique ID without /. Reserved names are start, end and foreman.";
@@ -212,7 +251,8 @@ type Visitor = {
 
 // Highlighting, hover and completion must agree on field roles and nested scopes.
 export function visitFactory({ doc, counter }: ReturnType<typeof factorySource>, visitor: Visitor) {
-  const warp = doc.get("schemaVersion") === "v1alpha1";
+  const version = doc.get("schemaVersion");
+  const legacy = version === "0.1" || version === "v1alpha1";
   function visit(node: unknown, schema: Schema, ctx: Context, help?: Help) {
     if (isMap(node)) {
       const parent = variant(schema, "object");
@@ -252,6 +292,7 @@ export function visitFactory({ doc, counter }: ReturnType<typeof factorySource>,
                     !node.has("start")
                   ? ctx.owners.slice(0, -1)
                   : ctx.owners,
+            legacy,
             field: name,
             path,
             role,
@@ -265,7 +306,7 @@ export function visitFactory({ doc, counter }: ReturnType<typeof factorySource>,
         );
       }
     } else if (isSeq(node) && help) {
-      const item = resolve(variant(schema, "array").items ?? {});
+      const item = resolve(variant(schema, "array").items ?? {}, legacy);
       node.items.forEach((value, i) => {
         const path = ctx.path + "[" + i + "]";
         visit(
@@ -312,7 +353,8 @@ export function visitFactory({ doc, counter }: ReturnType<typeof factorySource>,
       visitor.add(node, kind, info);
     }
   }
-  visit(doc.contents, rootSchema(warp), {
+  visit(doc.contents, rootSchema(version), {
+    legacy,
     field: "",
     role: "",
     path: "",

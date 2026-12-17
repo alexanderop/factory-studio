@@ -1,0 +1,80 @@
+.extension-demo .dynamic-label,
+.extension-demo summary {
+  color: #bfb0ff;
+}
+.extension-demo code {
+  font: 12px var(--mono);
+  color: #d7ceff;
+}
+.extension-demo summary {
+  margin: 12px 0;
+  cursor: pointer;
+  font-size: 13px;
+}
+.inherited-route {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 14px 0;
+  font-weight: 560;
+}
+.inherited-route .icon,
+.override-row .icon {
+  color: #9695ae;
+  width: 16px;
+  height: 16px;
+}
+.override-grid {
+  background: #131319;
+  border: 1px solid #393944;
+  border-radius: 12px;
+  margin: 16px 0;
+  font-size: 13px;
+}
+.override-columns,
+.override-row > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 16px minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+  line-height: 1.5;
+}
+.override-row,
+.override-columns {
+  padding: 11px 15px;
+}
+.override-columns strong:last-child {
+  grid-column: 3;
+}
+.override-columns strong:last-child,
+.override-value {
+  color: #87e5c4;
+}
+.override-row {
+  border-top: 1px solid #30303b;
+  color: #bfbfcd;
+}
+.override-row strong {
+  display: block;
+  color: #9999ae;
+  font-weight: 500;
+  font-size: 12px;
+  margin-bottom: 5px;
+}
+.extension-demo .primary {
+  margin-top: 15px;
+}
+@media (max-width: 520px) {
+  .inherited-route {
+    gap: 6px;
+  }
+  .inherited-route .art {
+    width: 23px;
+    height: 23px;
+  }
+  .override-columns,
+  .override-row > div {
+    gap: 6px;
+  }
+}

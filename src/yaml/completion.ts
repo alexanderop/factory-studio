@@ -59,6 +59,14 @@ function excluded(ctx: Context, map: YAMLMap, name: string) {
     if (name === "harness" && map.has("model")) return true;
     if (name === "model" && map.has("harness")) return true;
   }
+  if (ctx.role === "blueprint" || ctx.role === "blueprintStage") {
+    const inline = ["worker", "prompt", "start", "stages"];
+    const overrides = ["params", "staffing", "workers", "gateOverrides"];
+    if (inline.includes(name) && (map.has("extends") || overrides.some((k) => map.has(k))))
+      return true;
+    if (overrides.includes(name) && !map.has("extends")) return true;
+    if (name === "extends" && inline.some((k) => map.has(k))) return true;
+  }
   if (ctx.role === "blueprintStage") {
     if (name === "prompt" && (map.has("start") || map.has("stages"))) return true;
     if ((name === "start" || name === "stages") && map.has("prompt")) return true;
@@ -79,7 +87,7 @@ const blueprint =
   "blueprint:\n\tworker: foreman\n\tstart:\n\t\tto: #{1:build}\n\tstages:\n\t\t" +
   stage.replaceAll("\n", "\n\t\t");
 const factory =
-  'schemaVersion: "0.1"\nname: #{1:My factory}\nrepositories: []\nworkerDefaults:\n\tmodel: #{2:claude-sonnet-4-5}\n#{0}';
+  'schemaVersion: "0.2.0"\nname: #{1:My factory}\nrepositories: []\nworkerDefaults:\n\tmodel: #{2:claude-sonnet-4-5}\n#{0}';
 
 function freshName(base: string, names: { has(name: string): boolean }) {
   let name = base;
@@ -189,7 +197,8 @@ function values(
     const rendered = cursor.quote
       ? (cursor.quote === "'" ? label.replaceAll("'", "''") : JSON.stringify(label).slice(1, -1)) +
         (cursor.closed ? "" : cursor.quote)
-      : typeof value === "string" && /[,[\]{}]/.test(value)
+      : typeof value === "string" &&
+          ((ctx.path === "schemaVersion" && value !== "v1alpha1") || /[,[\]{}]/.test(value))
         ? JSON.stringify(value)
         : stringify(value, { lineWidth: 0, blockQuote: false }).trimEnd();
     options.set(label, { label, type, detail, apply: (cursor.needsSpace ? " " : "") + rendered });
@@ -197,8 +206,11 @@ function values(
   const field = ctx.field;
   const forges = doc.get("codeForges", true);
   if (ctx.path === "schemaVersion") {
-    add("0.1", "Open Factory");
+    add("0.2.0", "Open Factory");
+    add("0.1", "Legacy spec");
     add("v1alpha1", "Warp");
+  } else if (ctx.role === "sharedBlueprintRef") {
+    add("warp/core@^1", "Shared blueprint");
   } else if (field === "to" || field === "stage") {
     for (const [name, target] of ctx.scope) {
       if (!["start", "foreman", "end"].includes(name) && !name.includes("/"))
@@ -221,6 +233,8 @@ function values(
       for (const name of workers) add(name, "Worker", "variable");
       if (!options.size)
         add(ctx.path === "blueprint.worker" ? "foreman" : "task-worker", "Example");
+      if (!ctx.legacy && ctx.role === "nonEmptyString" && ctx.path !== "blueprint.worker")
+        add("warp/core/task-worker@1.0.0", "Shared worker");
     }
   } else if (ctx.role === "secretName" && !ctx.path.startsWith("secrets[")) {
     const secrets = doc.get("secrets", true);

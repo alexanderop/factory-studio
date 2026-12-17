@@ -11,7 +11,15 @@
         {
           "name": "automations/issue-labeled/automation.md",
           "detail": "github · issue_labeled",
-          "index": 132
+          "index": 132,
+          "automation": {
+            "triggers": [
+              {
+                "provider": "github",
+                "event": "issue_labeled"
+              }
+            ]
+          }
         },
         {
           "name": "runners/linux-small.yaml",
@@ -40,42 +48,128 @@
         {
           "name": "automations/GitHub PR closed or merged/automation.md",
           "detail": "github · pull_request_merged, github · pull_request_closed",
-          "index": 144
+          "index": 144,
+          "automation": {
+            "triggers": [
+              {
+                "provider": "github",
+                "event": "pull_request_merged"
+              },
+              {
+                "provider": "github",
+                "event": "pull_request_closed"
+              }
+            ]
+          }
         },
         {
           "name": "automations/GitHub PR labeled/automation.md",
           "detail": "github · pull_request_labeled",
-          "index": 145
+          "index": 145,
+          "automation": {
+            "triggers": [
+              {
+                "provider": "github",
+                "event": "pull_request_labeled"
+              }
+            ],
+            "stage": "review"
+          }
         },
         {
           "name": "automations/GitHub PR review submitted/automation.md",
           "detail": "github · pull_request_review_submitted",
-          "index": 146
+          "index": 146,
+          "automation": {
+            "triggers": [
+              {
+                "provider": "github",
+                "event": "pull_request_review_submitted"
+              }
+            ],
+            "stage": "implement"
+          }
         },
         {
           "name": "automations/GitHub issue labeled/automation.md",
           "detail": "github · issue_labeled, github · issue_created",
-          "index": 147
+          "index": 147,
+          "automation": {
+            "triggers": [
+              {
+                "provider": "github",
+                "event": "issue_labeled"
+              },
+              {
+                "provider": "github",
+                "event": "issue_created"
+              }
+            ]
+          }
         },
         {
           "name": "automations/GitHub mentions and assignments/automation.md",
           "detail": "github · issue_mentioned, github · pull_request_mentioned, github · issue_assigned, github · pull_request_assigned",
-          "index": 148
+          "index": 148,
+          "automation": {
+            "triggers": [
+              {
+                "provider": "github",
+                "event": "issue_mentioned"
+              },
+              {
+                "provider": "github",
+                "event": "pull_request_mentioned"
+              },
+              {
+                "provider": "github",
+                "event": "issue_assigned"
+              },
+              {
+                "provider": "github",
+                "event": "pull_request_assigned"
+              }
+            ]
+          }
         },
         {
           "name": "automations/Linear agent sessions/automation.md",
           "detail": "linear · agent_session_created",
-          "index": 149
+          "index": 149,
+          "automation": {
+            "triggers": [
+              {
+                "provider": "linear",
+                "event": "agent_session_created"
+              }
+            ]
+          }
         },
         {
           "name": "automations/Slack DMs/automation.md",
           "detail": "slack · message_dm",
-          "index": 150
+          "index": 150,
+          "automation": {
+            "triggers": [
+              {
+                "provider": "slack",
+                "event": "message_dm"
+              }
+            ]
+          }
         },
         {
           "name": "automations/Slack app mentions/automation.md",
           "detail": "slack · app_mention",
-          "index": 151
+          "index": 151,
+          "automation": {
+            "triggers": [
+              {
+                "provider": "slack",
+                "event": "app_mention"
+              }
+            ]
+          }
         },
         {
           "name": "runners/linux-standard.yaml",
@@ -174,27 +268,83 @@
         {
           "name": "automations/github-mention-assign/automation.md",
           "detail": "github · issue_mentioned, github · pull_request_mentioned, github · issue_assigned, github · pull_request_assigned",
-          "index": 110
+          "index": 110,
+          "automation": {
+            "triggers": [
+              {
+                "provider": "github",
+                "event": "issue_mentioned"
+              },
+              {
+                "provider": "github",
+                "event": "pull_request_mentioned"
+              },
+              {
+                "provider": "github",
+                "event": "issue_assigned"
+              },
+              {
+                "provider": "github",
+                "event": "pull_request_assigned"
+              }
+            ]
+          }
         },
         {
           "name": "automations/github-pr-closed-or-merged/automation.md",
           "detail": "github · pull_request_merged, github · pull_request_closed",
-          "index": 111
+          "index": 111,
+          "automation": {
+            "triggers": [
+              {
+                "provider": "github",
+                "event": "pull_request_merged"
+              },
+              {
+                "provider": "github",
+                "event": "pull_request_closed"
+              }
+            ]
+          }
         },
         {
           "name": "automations/linear-agent-sessions/automation.md",
           "detail": "linear · agent_session_created",
-          "index": 112
+          "index": 112,
+          "automation": {
+            "triggers": [
+              {
+                "provider": "linear",
+                "event": "agent_session_created"
+              }
+            ]
+          }
         },
         {
           "name": "automations/slack-app-mentions/automation.md",
           "detail": "slack · app_mention",
-          "index": 113
+          "index": 113,
+          "automation": {
+            "triggers": [
+              {
+                "provider": "slack",
+                "event": "app_mention"
+              }
+            ]
+          }
         },
         {
           "name": "automations/slack-dms/automation.md",
           "detail": "slack · message_dm",
-          "index": 114
+          "index": 114,
+          "automation": {
+            "triggers": [
+              {
+                "provider": "slack",
+                "event": "message_dm"
+              }
+            ]
+          }
         },
         {
           "name": "runners/linux-build.yaml",
@@ -273,12 +423,28 @@
         {
           "name": "automations/factory-ready/automation.md",
           "detail": "github · issue_labeled",
-          "index": 97
+          "index": 97,
+          "automation": {
+            "triggers": [
+              {
+                "provider": "github",
+                "event": "issue_labeled"
+              }
+            ]
+          }
         },
         {
           "name": "automations/issue-mentioned/automation.md",
           "detail": "github · issue_mentioned",
-          "index": 98
+          "index": 98,
+          "automation": {
+            "triggers": [
+              {
+                "provider": "github",
+                "event": "issue_mentioned"
+              }
+            ]
+          }
         },
         {
           "name": "runners/linux-node.yaml",
@@ -322,7 +488,15 @@
         {
           "name": "automations/slack-intake/automation.md",
           "detail": "slack · app_mention",
-          "index": 136
+          "index": 136,
+          "automation": {
+            "triggers": [
+              {
+                "provider": "slack",
+                "event": "app_mention"
+              }
+            ]
+          }
         },
         {
           "name": "runners/linux-small.yaml",
@@ -351,7 +525,15 @@
         {
           "name": "automations/linear-delegation/automation.md",
           "detail": "linear · agent_session_created",
-          "index": 34
+          "index": 34,
+          "automation": {
+            "triggers": [
+              {
+                "provider": "linear",
+                "event": "agent_session_created"
+              }
+            ]
+          }
         },
         {
           "name": "runners/linux-standard.yaml",
@@ -380,7 +562,15 @@
         {
           "name": "automations/jira-agent-sessions/automation.md",
           "detail": "jira · agent_session_created",
-          "index": 30
+          "index": 30,
+          "automation": {
+            "triggers": [
+              {
+                "provider": "jira",
+                "event": "agent_session_created"
+              }
+            ]
+          }
         },
         {
           "name": "runners/linux-small.yaml",
@@ -409,7 +599,15 @@
         {
           "name": "automations/issue-assigned/automation.md",
           "detail": "github · issue_assigned",
-          "index": 23
+          "index": 23,
+          "automation": {
+            "triggers": [
+              {
+                "provider": "github",
+                "event": "issue_assigned"
+              }
+            ]
+          }
         },
         {
           "name": "runners/linux-small.yaml",
@@ -480,27 +678,87 @@
         {
           "name": "automations/GitHub PR closed or merged/automation.md",
           "detail": "github · pull_request_merged, github · pull_request_closed",
-          "index": 50
+          "index": 50,
+          "automation": {
+            "triggers": [
+              {
+                "provider": "github",
+                "event": "pull_request_merged"
+              },
+              {
+                "provider": "github",
+                "event": "pull_request_closed"
+              }
+            ]
+          }
         },
         {
           "name": "automations/GitHub PR labeled/automation.md",
           "detail": "github · pull_request_labeled",
-          "index": 51
+          "index": 51,
+          "automation": {
+            "triggers": [
+              {
+                "provider": "github",
+                "event": "pull_request_labeled"
+              }
+            ]
+          }
         },
         {
           "name": "automations/GitHub PR review submitted/automation.md",
           "detail": "github · pull_request_review_submitted",
-          "index": 52
+          "index": 52,
+          "automation": {
+            "triggers": [
+              {
+                "provider": "github",
+                "event": "pull_request_review_submitted"
+              }
+            ]
+          }
         },
         {
           "name": "automations/GitHub issue labeled/automation.md",
           "detail": "github · issue_labeled, github · issue_created",
-          "index": 53
+          "index": 53,
+          "automation": {
+            "triggers": [
+              {
+                "provider": "github",
+                "event": "issue_labeled"
+              },
+              {
+                "provider": "github",
+                "event": "issue_created"
+              }
+            ]
+          }
         },
         {
           "name": "automations/GitHub mentions and assignments/automation.md",
           "detail": "github · issue_mentioned, github · pull_request_mentioned, github · issue_assigned, github · pull_request_assigned",
-          "index": 54
+          "index": 54,
+          "automation": {
+            "triggers": [
+              {
+                "provider": "github",
+                "event": "issue_mentioned"
+              },
+              {
+                "provider": "github",
+                "event": "pull_request_mentioned"
+              },
+              {
+                "provider": "github",
+                "event": "issue_assigned"
+              },
+              {
+                "provider": "github",
+                "event": "pull_request_assigned"
+              }
+            ]
+          }
         },
         {
           "name": "runners/default.yaml",
@@ -664,7 +922,15 @@
         {
           "name": "automations/pr-opened/automation.md",
           "detail": "github · pull_request_opened",
-          "index": 3
+          "index": 3,
+          "automation": {
+            "triggers": [
+              {
+                "provider": "github",
+                "event": "pull_request_opened"
+              }
+            ]
+          }
         },
         {
           "name": "runners/linux-small.yaml",
@@ -688,12 +954,28 @@
         {
           "name": "automations/issue-needs-repro/automation.md",
           "detail": "github · issue_labeled",
-          "index": 140
+          "index": 140,
+          "automation": {
+            "triggers": [
+              {
+                "provider": "github",
+                "event": "issue_labeled"
+              }
+            ]
+          }
         },
         {
           "name": "automations/pr-needs-ui-check/automation.md",
           "detail": "github · pull_request_labeled",
-          "index": 141
+          "index": 141,
+          "automation": {
+            "triggers": [
+              {
+                "provider": "github",
+                "event": "pull_request_labeled"
+              }
+            ]
+          }
         },
         {
           "name": "runners/linux-app.yaml",
@@ -717,22 +999,54 @@
         {
           "name": "automations/ci-failure-triage/automation.md",
           "detail": "github · workflow_run_completed",
-          "index": 6
+          "index": 6,
+          "automation": {
+            "triggers": [
+              {
+                "provider": "github",
+                "event": "workflow_run_completed"
+              }
+            ]
+          }
         },
         {
           "name": "automations/docs-drift-on-push/automation.md",
           "detail": "github · push",
-          "index": 7
+          "index": 7,
+          "automation": {
+            "triggers": [
+              {
+                "provider": "github",
+                "event": "push"
+              }
+            ]
+          }
         },
         {
           "name": "automations/slack-reaction-intake/automation.md",
           "detail": "slack · reaction_added",
-          "index": 8
+          "index": 8,
+          "automation": {
+            "triggers": [
+              {
+                "provider": "slack",
+                "event": "reaction_added"
+              }
+            ]
+          }
         },
         {
           "name": "automations/weekly-dependency-audit/automation.md",
           "detail": "schedule · cron_fired",
-          "index": 9
+          "index": 9,
+          "automation": {
+            "triggers": [
+              {
+                "provider": "schedule",
+                "event": "cron_fired"
+              }
+            ]
+          }
         },
         {
           "name": "runners/linux-standard.yaml",
@@ -756,22 +1070,58 @@
         {
           "name": "automations/cve-issue-labeled/automation.md",
           "detail": "github · issue_labeled",
-          "index": 12
+          "index": 12,
+          "automation": {
+            "triggers": [
+              {
+                "provider": "github",
+                "event": "issue_labeled"
+              }
+            ]
+          }
         },
         {
           "name": "automations/github-mention/automation.md",
           "detail": "github · issue_mentioned, github · pull_request_mentioned",
-          "index": 13
+          "index": 13,
+          "automation": {
+            "triggers": [
+              {
+                "provider": "github",
+                "event": "issue_mentioned"
+              },
+              {
+                "provider": "github",
+                "event": "pull_request_mentioned"
+              }
+            ]
+          }
         },
         {
           "name": "automations/slack-cve-intake/automation.md",
           "detail": "slack · app_mention",
-          "index": 14
+          "index": 14,
+          "automation": {
+            "triggers": [
+              {
+                "provider": "slack",
+                "event": "app_mention"
+              }
+            ]
+          }
         },
         {
           "name": "automations/weekly-cve-sweep/automation.md",
           "detail": "schedule · cron_fired",
-          "index": 15
+          "index": 15,
+          "automation": {
+            "triggers": [
+              {
+                "provider": "schedule",
+                "event": "cron_fired"
+              }
+            ]
+          }
         },
         {
           "name": "runners/linux-node.yaml",
@@ -820,22 +1170,62 @@
         {
           "name": "automations/github-mention-assign/automation.md",
           "detail": "github · issue_mentioned, github · pull_request_mentioned, github · issue_assigned",
-          "index": 85
+          "index": 85,
+          "automation": {
+            "triggers": [
+              {
+                "provider": "github",
+                "event": "issue_mentioned"
+              },
+              {
+                "provider": "github",
+                "event": "pull_request_mentioned"
+              },
+              {
+                "provider": "github",
+                "event": "issue_assigned"
+              }
+            ]
+          }
         },
         {
           "name": "automations/monthly-crypto-inventory/automation.md",
           "detail": "schedule · cron_fired",
-          "index": 86
+          "index": 86,
+          "automation": {
+            "triggers": [
+              {
+                "provider": "schedule",
+                "event": "cron_fired"
+              }
+            ]
+          }
         },
         {
           "name": "automations/pqc-issue-labeled/automation.md",
           "detail": "github · issue_labeled",
-          "index": 87
+          "index": 87,
+          "automation": {
+            "triggers": [
+              {
+                "provider": "github",
+                "event": "issue_labeled"
+              }
+            ]
+          }
         },
         {
           "name": "automations/slack-pqc-intake/automation.md",
           "detail": "slack · app_mention",
-          "index": 88
+          "index": 88,
+          "automation": {
+            "triggers": [
+              {
+                "provider": "slack",
+                "event": "app_mention"
+              }
+            ]
+          }
         },
         {
           "name": "runners/linux-go.yaml",
@@ -889,7 +1279,15 @@
         {
           "name": "automations/web-issue-labeled/automation.md",
           "detail": "github · issue_labeled",
-          "index": 38
+          "index": 38,
+          "automation": {
+            "triggers": [
+              {
+                "provider": "github",
+                "event": "issue_labeled"
+              }
+            ]
+          }
         },
         {
           "name": "runners/linux-web.yaml",
@@ -928,7 +1326,15 @@
         {
           "name": "automations/issue-labeled/automation.md",
           "detail": "github · issue_labeled",
-          "index": 105
+          "index": 105,
+          "automation": {
+            "triggers": [
+              {
+                "provider": "github",
+                "event": "issue_labeled"
+              }
+            ]
+          }
         },
         {
           "name": "runners/linux-services.yaml",
@@ -962,7 +1368,15 @@
         {
           "name": "automations/issue-labeled/automation.md",
           "detail": "github · issue_labeled",
-          "index": 44
+          "index": 44,
+          "automation": {
+            "triggers": [
+              {
+                "provider": "github",
+                "event": "issue_labeled"
+              }
+            ]
+          }
         },
         {
           "name": "runners/linux-arm64.yaml",
@@ -1001,7 +1415,15 @@
         {
           "name": "automations/issue-labeled/automation.md",
           "detail": "github · issue_labeled",
-          "index": 128
+          "index": 128,
+          "automation": {
+            "triggers": [
+              {
+                "provider": "github",
+                "event": "issue_labeled"
+              }
+            ]
+          }
         },
         {
           "name": "runners/linux-worker.yaml",

@@ -1,3 +1,4 @@
+import legacyFactory from "../spec/v0.1/factory.schema.json";
 import common from "../spec/common.schema.json";
 import factory from "../spec/factory.schema.json";
 import { warpSchema } from "../factory";
@@ -9,8 +10,8 @@ export type Schema = {
   type?: string | string[];
   description?: string;
   examples?: string[];
-  default?: boolean;
-  const?: string;
+  default?: boolean | string;
+  const?: string | { text: string };
   enum?: (string | null)[];
   required?: string[];
   properties?: Record<string, Schema>;
@@ -21,8 +22,8 @@ export type Schema = {
   minItems?: number;
   uniqueItems?: boolean;
 };
-export function rootSchema(warp: boolean): Schema {
-  return warp ? warpSchema : factory;
+export function rootSchema(version?: unknown): Schema {
+  return version === "v1alpha1" ? warpSchema : version === "0.1" ? legacyFactory : factory;
 }
 const definitions: Record<string, Schema> = { ...factory.$defs, ...common.$defs };
 const harness = common.$defs.harnessCommon;
@@ -50,11 +51,14 @@ definitions.harnessDefault = {
     },
   },
 };
-export const refName = (schema: Schema) => schema.$ref?.split("/").at(-1);
-export function resolve(schema: Schema): Schema {
+const legacyDefinitions: Record<string, Schema> = { ...definitions, ...legacyFactory.$defs };
+export const refName = (schema: Schema) => schema.$ref?.split("$defs/")[1];
+export function resolve(schema: Schema, legacy = false): Schema {
   const name = refName(schema);
   if (!name) return schema;
-  const target = resolve(definitions[name]);
+  const [definition, child] = name.split("/");
+  const base = (legacy ? legacyDefinitions : definitions)[definition];
+  const target = resolve(child === "items" ? (base.items ?? {}) : base, legacy);
   return { ...target, ...schema };
 }
 export function describeType(schema: Schema): string {
@@ -71,8 +75,12 @@ export function constraint(schema: Schema) {
   if (schema.uniqueItems) return "Entries must be unique.";
   if (schema.minItems) return "At least one entry is required.";
 }
-export function variant(schema: Schema, kind: string) {
-  return schema.oneOf?.map(resolve).find((option) => option.type === kind) ?? schema;
+export function variant(schema: Schema, kind: string): Schema {
+  for (const branch of schema.oneOf ?? []) {
+    const option = variant(resolve(branch), kind);
+    if (option.type === kind) return option;
+  }
+  return schema;
 }
 
 export const supplemental: Record<string, string> = {

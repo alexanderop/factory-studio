@@ -3,9 +3,29 @@ import { Effect, Schema } from "effect";
 import { type Model, Msg } from "../model";
 import { exampleArt } from "../art";
 import { type H, art, icon, tool } from "../view";
+import { currentExamples } from "../examples/current";
 import catalog from "./catalog.json";
 import sketchcastYaml from "../examples/sketchcast.yaml?raw";
-type Example = (typeof catalog.items)[number];
+import { brand, featureFiles, triggerGroups, type Example, type Companion } from "./triggers";
+export { findExample } from "./triggers";
+
+function providerMark(h: H, provider: string) {
+  const { name, src } = brand(provider);
+  return src
+    ? h.img.class("provider-logo", "provider-" + provider).attrs({ src, alt: name, title: name })
+    : art(h, "bolt");
+}
+function sourceMarks(h: H, item: Example) {
+  const providers = [
+    ...new Set(
+      item.files.flatMap((file) => file.automation?.triggers.map((t) => t.provider) ?? []),
+    ),
+  ];
+  return (
+    providers.length > 0 &&
+    h.span.class("source-marks").children(providers.map((p) => providerMark(h, p)))
+  );
+}
 const source =
   "https://github.com/warpdotdev/warp-factory-examples/tree/" + catalog.revision + "/examples";
 // Keep Studio examples separate from the generated Warp catalog and companion files.
@@ -18,8 +38,10 @@ export const sketchcast: Example = {
   text: sketchcastYaml,
   files: [],
 };
-const examples = [sketchcast, ...catalog.items];
-export const findExample = (name: string) => catalog.items.find((item) => item.name === name);
+const examples: Example[] = [...currentExamples, sketchcast, ...catalog.items];
+const isCurrent = (item: Example) => currentExamples.some((example) => example.id === item.id);
+const isBlueprint = (item: Example) => item.stages > 0 || isCurrent(item);
+
 const names: Record<string, string> = {
   sketchcast: "Sketchcast",
   "sdlc-issue-to-pr": "SDLC issue to PR",
@@ -61,13 +83,14 @@ export function gallery(h: H, m: Model) {
       displayName(item),
       item.id,
       item.description,
+      isCurrent(item) ? "Open Factory Spec 0.2.0 " + item.text : "",
       item === sketchcast ? "Open Factory Spec 0.1 bug-fix rework" : "",
       ...item.files.map((f) => f.name + " " + f.detail),
     ]
       .join(" ")
       .toLowerCase();
     return (
-      (m.filter === "All" || Boolean(item.stages) === (m.filter === "Blueprints")) &&
+      (m.filter === "All" || isBlueprint(item) === (m.filter === "Blueprints")) &&
       query.every((q) => text.includes(q))
     );
   });
@@ -111,7 +134,7 @@ export function gallery(h: H, m: Model) {
         !items.length && h.p("No matching factories. Try another search or filter."),
         items.map((item) =>
           h.button
-            .class("example-card", item.stages ? "blueprint-card" : "dynamic-card")
+            .class("example-card", isBlueprint(item) ? "blueprint-card" : "dynamic-card")
             .attr("aria-label", displayName(item))
             .on("click", Msg.Replace({ text: item.text }))
             .children(
@@ -127,11 +150,20 @@ export function gallery(h: H, m: Model) {
               h.span
                 .class("stats")
                 .children(
-                  h.span(item.stages ? plural(item.stages, "stage") : "Dynamic"),
+                  sourceMarks(h, item),
+                  h.span(
+                    item.stages
+                      ? plural(item.stages, "stage")
+                      : isCurrent(item)
+                        ? "Imported"
+                        : "Dynamic",
+                  ),
                   " · ",
-                  item === sketchcast
-                    ? "3 playbooks · Open Factory Spec 0.1"
-                    : plural(workers(item).length, "worker"),
+                  isCurrent(item)
+                    ? "Open Factory Spec 0.2.0"
+                    : item === sketchcast
+                      ? "3 playbooks · Open Factory Spec 0.1"
+                      : plural(workers(item).length, "worker"),
                   automations(item).length > 0 &&
                     " · " + plural(automations(item).length, "automation"),
                 ),
@@ -161,8 +193,17 @@ export const ReadCompanion = Command.make(
       }),
     ),
 );
-export function exampleFiles(h: H, item: Example, name: string, content: string) {
-  const file = item.files.find((f) => f.name === name) ?? item.files[0];
+export function exampleFiles(
+  h: H,
+  item: Example | undefined,
+  files: Companion[],
+  name: string,
+  content: string,
+) {
+  const file = files.find((f) => f.name === name) ?? files[0];
+  const automation = file.automation;
+  const provider = automation?.triggers[0]?.provider;
+  const related = triggerGroups(files).find((group) => group.files.includes(file));
   return h.dialog
     .modal(true)
     .class("library", "file-viewer")
@@ -172,8 +213,10 @@ export function exampleFiles(h: H, item: Example, name: string, content: string)
       h.div
         .class("dialog-head")
         .children(
-          art(h, exampleArt[item.id] ?? "factory"),
-          h.strong(displayName(item)),
+          provider
+            ? providerMark(h, provider)
+            : art(h, item ? (exampleArt[item.id] ?? "factory") : "flow"),
+          h.strong(item ? displayName(item) : "Feature delivery"),
           h.span.class("grow"),
           close(h),
         ),
@@ -182,14 +225,39 @@ export function exampleFiles(h: H, item: Example, name: string, content: string)
           .attr("aria-label", "Companion file")
           .value(file.name)
           .on("change", ({ value }) => Msg.File({ name: value }))
-          .children(item.files.map((f) => h.option.attr("value", f.name).children(f.name))),
+          .children(files.map((f) => h.option.attr("value", f.name).children(f.name))),
       ),
+      provider &&
+        automation &&
+        h.div
+          .class("trigger-info")
+          .children(
+            h.strong(brand(provider).name),
+            icon(h, "ArrowRight"),
+            automation.stage
+              ? "Stage · " + automation.stage
+              : automation.worker
+                ? "Worker · " + automation.worker
+                : "Foreman",
+            h.span.class("grow"),
+            files === featureFiles ? "Demo automation" : "Example automation",
+          ),
+      related &&
+        related.files.length > 1 &&
+        h.div.class("related-triggers").children(
+          related.files.map((f) =>
+            h.button
+              .attr("aria-pressed", String(file === f))
+              .on("click", Msg.File({ name: f.name }))
+              .children(f.name.split("/")[1]),
+          ),
+        ),
       h.pre(content),
       h.div
         .class("library-footer")
         .children(
           h.span("Read-only example · Export saves factory.yaml"),
-          link(h, source + "/" + item.id, "Full example"),
+          item && link(h, source + "/" + item.id, "Full example"),
         ),
     );
 }
@@ -202,16 +270,18 @@ export function overview(h: H, item: Example) {
         h.button
           .on("click", Msg.File({ name: f.name }))
           .children(
-            art(
-              h,
-              kind === "Server"
-                ? "server"
-                : kind === "Zap"
-                  ? "bolt"
-                  : f.detail === "FOREMAN"
-                    ? "bot"
-                    : "terminal",
-            ),
+            f.automation?.triggers[0]
+              ? providerMark(h, f.automation.triggers[0].provider)
+              : art(
+                  h,
+                  kind === "Server"
+                    ? "server"
+                    : kind === "Zap"
+                      ? "bolt"
+                      : f.detail === "FOREMAN"
+                        ? "bot"
+                        : "terminal",
+                ),
             h.strong(f.name.split("/")[1].replace(/\.yaml$/, "")),
             h.div.class("grow"),
             h.span(f.detail.toLowerCase().replaceAll("_", " ")),

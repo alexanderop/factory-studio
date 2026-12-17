@@ -4,6 +4,10 @@ import "./style.css";
 import "./warp/library.css";
 import { agentPrompt } from "./agentPrompt";
 import { agentPromptDialog } from "./agentPromptView";
+import { extensionDemo } from "./examples/extensionDemoView";
+import { demoReference } from "./examples/extensionDemo";
+import { whatsNewPage } from "./guide/chapters";
+import { filesFor } from "./warp/triggers";
 import { guide } from "./guide/view";
 import { installArtwork, stageArt } from "./art";
 import { art, icon, tool, type H } from "./view";
@@ -25,9 +29,10 @@ import { PrepareLink, shareDialog } from "./shareView";
 import { Model, Msg, updated } from "./model";
 import { advance, describe, start, type Run } from "./simulation";
 import { Canvas, Editor } from "./mounts";
-import { blank, feature, nested } from "./examples";
+import { blank, engineering, feature, nested } from "./examples";
 import { installIcons, type Icon } from "./icons";
-import { scopeAt, title, validate, type Factory } from "./factory";
+import { stringify } from "yaml";
+import { factorySource, scopeAt, title, validate, type Factory } from "./factory";
 
 const Copy = Command.make("Copy", { args: { text: Schema.String } }, ({ text }) =>
   Effect.tryPromise(() => navigator.clipboard.writeText(text)).pipe(
@@ -54,7 +59,7 @@ const drafts = Effect.fn("Draft.read")(function* () {
 function simulation(h: H, data: Factory, run: Run, m: Model) {
   const s = describe(data, run);
   const stage = scopeAt(data, run.path)?.stages[run.node];
-  const wait = s.gate || s.choices.length > 0;
+  const wait = s.imported || s.gate || s.choices.length > 0;
   return h.section
     .class("simulation")
     .attr("aria-label", "Simulation")
@@ -77,16 +82,21 @@ function simulation(h: H, data: Factory, run: Run, m: Model) {
             .children(
               run.node !== "start" &&
                 run.node !== "end" &&
-                art(h, stageArt(run.node, stage?.["x-studio-icon"], !!stage?.stages)),
+                art(
+                  h,
+                  stageArt(run.node, stage?.["x-studio-icon"], !!stage?.stages || !!stage?.extends),
+                ),
               s.done
                 ? "Completed"
-                : s.gate
-                  ? "Human gate"
-                  : s.choices.length
-                    ? "Choose a transition"
-                    : run.paused
-                      ? "Paused"
-                      : "Running",
+                : s.imported
+                  ? "Shared blueprint"
+                  : s.gate
+                    ? "Human gate"
+                    : s.choices.length
+                      ? "Choose a transition"
+                      : run.paused
+                        ? "Paused"
+                        : "Running",
               " · ",
               s.label,
             ),
@@ -94,6 +104,11 @@ function simulation(h: H, data: Factory, run: Run, m: Model) {
           s.description && s.description.length > 330
             ? h.details.children(h.summary("Stage instructions"), h.p(s.description))
             : h.p(s.description),
+          s.imported &&
+            h.button
+              .class("primary")
+              .on("click", Msg.Answer({ answer: "return" }))
+              .children("Simulate return"),
           s.inputs && h.p("Inputs · " + s.inputs),
           s.outputs && h.p("Outputs · " + s.outputs),
           s.gate &&
@@ -135,214 +150,262 @@ function simulation(h: H, data: Factory, run: Run, m: Model) {
 function view(h: H, m: Model) {
   const { data, issues } = validate(m.text);
   const run = m.run;
+  const version = data?.schemaVersion ?? factorySource(m.text).doc.get("schemaVersion");
+  const versionLabel =
+    version === "v1alpha1"
+      ? "Warp v1alpha1 · compatibility"
+      : version === "0.1" || version === "0.2.0"
+        ? "Open Factory Spec v" + version
+        : "Open Factory Spec";
   const warp = data?.schemaVersion === "v1alpha1";
+  const visible = validate(m.visible).data;
+  const blueprint = visible?.blueprint;
+  const shared = blueprint && "extends" in blueprint ? blueprint : undefined;
   const example = warp ? findExample(data.name) : undefined;
+  const files = filesFor(data);
   const project = data?.name === sketchcast.name ? sketchcast : example;
   const dynamic = example && !data?.blueprint;
   const detail = data && run ? describe(data, run) : null;
-  const blocked = !!detail?.gate || !!detail?.choices.length;
+  const blocked = !!detail?.imported || !!detail?.gate || !!detail?.choices.length;
   const scope = scopeAt(data ?? { name: "", repositories: [] }, run?.path ?? m.scope);
   const count = Object.keys(
-    scopeAt(validate(m.visible).data ?? { name: "", repositories: [] }, run?.path ?? m.scope)
-      ?.stages ?? {},
+    scopeAt(visible ?? { name: "", repositories: [] }, run?.path ?? m.scope)?.stages ?? {},
   ).length;
   const playing = run && !run.paused && !detail?.done;
   const file = (label: string, text: string, ic: Icon) =>
     h.button.on("click", Msg.Replace({ text })).children(icon(h, ic), label);
-  return h.main
-    .class(m.mobileCanvas && "show-canvas", m.fullscreen && "fullscreen", !!run && "simulating")
-    .children(
-      h.header.children(
-        h.div
-          .class("brand")
-          .children(h.img.attrs({ src: "./mark.svg", alt: "" }), "Factory Studio"),
-        h.span.class("slash").children("/"),
-        h.div.class("project").children(
-          h.button
-            .class("project-name")
-            .attr("aria-expanded", String(m.menu))
-            .on("click", Msg.Menu())
+  return h.main.class(m.showCode && "show-code", !!run && "simulating").children(
+    h.header.children(
+      h.div.class("brand").children(h.img.attrs({ src: "./mark.svg", alt: "" }), "Factory Studio"),
+      h.span.class("slash").children("/"),
+      h.div.class("project").children(
+        h.button
+          .class("project-name")
+          .attr("aria-expanded", String(m.menu))
+          .on("click", Msg.Menu())
+          .children(
+            h.span(project ? displayName(project) : (data?.name ?? "Draft")),
+            icon(h, "ChevronDown"),
+          ),
+        m.menu && h.div.class("backdrop").on("click", Msg.Menu()),
+        m.menu &&
+          h.div
+            .class("dropdown")
             .children(
-              h.span(project ? displayName(project) : (data?.name ?? "Draft")),
-              icon(h, "ChevronDown"),
+              file("New factory", blank, "FilePlus2"),
+              h.button.on("click", Msg.Examples()).children(icon(h, "Library"), "Browse examples"),
+              h.small("Studio starters"),
+              file("Feature delivery", feature, "GitBranch"),
+              file("Engineering review", engineering, "Workflow"),
+              file("Release checks", nested, "Layers"),
+              file(displayName(sketchcast), sketchcast.text, "Workflow"),
             ),
-          m.menu && h.div.class("backdrop").on("click", Msg.Menu()),
-          m.menu &&
-            h.div
-              .class("dropdown")
-              .children(
-                file("New factory", blank, "FilePlus2"),
-                h.button
-                  .on("click", Msg.Examples())
-                  .children(icon(h, "Library"), "Browse examples"),
-                h.small("Studio starters"),
-                file("Feature delivery", feature, "GitBranch"),
-                file("Release checks", nested, "Layers"),
-                file(displayName(sketchcast), sketchcast.text, "Workflow"),
-              ),
-        ),
-        h.div.class("grow"),
-        h.button
-          .class("agent-button")
-          .attrs({ "aria-label": "Agent prompt", title: "Create a factory with your local agent" })
-          .on("click", Msg.OpenAgent())
-          .children(icon(h, "Agent"), h.span("Agent prompt")),
-        h.button
-          .class("examples-button")
-          .attr("aria-label", "Examples")
-          .on("click", Msg.Examples())
-          .children(icon(h, "Library"), h.span("Examples")),
-        h.button
-          .class("spec-link")
-          .attrs({ "aria-label": "Spec", title: "Open Factory Spec guide" })
-          .on("click", Msg.Guide({ page: 0 }))
-          .children(icon(h, "BookOpen"), h.span("Spec")),
-        h.span.class("divider"),
-        h.button
-          .class("mobile-toggle")
-          .on("click", Msg.TogglePanel())
-          .children(
-            icon(h, m.mobileCanvas ? "FileCode2" : "Workflow"),
-            m.mobileCanvas ? "YAML" : "Blueprint",
-          ),
-        h.button
-          .class("secondary", "share-button")
-          .attrs({ "aria-label": "Share factory", title: "Share factory" })
-          .on("click", Msg.Share())
-          .children(icon(h, "Link"), h.span("Share")),
-        h.button
-          .class("secondary", "export")
-          .attr("aria-label", "Export YAML")
-          .on("click", Msg.Download())
-          .children(icon(h, "Download"), h.span("Export")),
-        h.button
-          .class("primary", "play")
-          .disabled(!scope || blocked)
-          .on("click", Msg.Play())
-          .children(
-            icon(h, detail?.done ? "RotateCcw" : playing && !blocked ? "Pause" : "Play"),
-            h.span(
-              blocked
-                ? "Waiting"
-                : detail?.done
-                  ? "Replay"
-                  : playing
-                    ? "Pause"
-                    : run
-                      ? "Resume"
-                      : "Play",
-            ),
-            !run && h.span.class("wide").children(" simulation"),
-          ),
       ),
-      (m.shared || m.brokenLink) &&
-        h.div
-          .class("share-banner", m.brokenLink && "broken")
-          .attr("role", m.brokenLink ? "alert" : "status")
+      h.div.class("grow"),
+      h.button
+        .class("agent-button")
+        .attrs({ "aria-label": "Agent prompt", title: "Create a factory with your local agent" })
+        .on("click", Msg.OpenAgent())
+        .children(icon(h, "Agent"), h.span("Agent prompt")),
+      h.button
+        .class("examples-button")
+        .attr("aria-label", "Examples")
+        .on("click", Msg.Examples())
+        .children(icon(h, "Library"), h.span("Examples")),
+      h.button
+        .class("spec-link")
+        .attrs({ "aria-label": "Spec", title: "Open Factory Spec guide · What’s new in 0.2.0" })
+        .on("click", Msg.Guide({ page: 0 }))
+        .children(icon(h, "BookOpen"), h.span("Spec")),
+      h.span.class("divider"),
+      h.button
+        .class("secondary", "share-button")
+        .attrs({ "aria-label": "Share factory", title: "Share factory" })
+        .on("click", Msg.Share())
+        .children(icon(h, "Link"), h.span("Share")),
+      h.button
+        .class("secondary", "export")
+        .attr("aria-label", "Export YAML")
+        .on("click", Msg.Download())
+        .children(icon(h, "Download"), h.span("Export")),
+      h.button
+        .class("primary", "play")
+        .disabled(!scope || blocked)
+        .on("click", Msg.Play())
+        .children(
+          icon(h, detail?.done ? "RotateCcw" : playing && !blocked ? "Pause" : "Play"),
+          h.span(
+            blocked
+              ? "Waiting"
+              : detail?.done
+                ? "Replay"
+                : playing
+                  ? "Pause"
+                  : run
+                    ? "Resume"
+                    : "Play",
+          ),
+          !run && h.span.class("wide").children(" simulation"),
+        ),
+    ),
+    (m.shared || m.brokenLink) &&
+      h.div
+        .class("share-banner", m.brokenLink && "broken")
+        .attr("role", m.brokenLink ? "alert" : "status")
+        .children(
+          icon(h, m.brokenLink ? "CircleAlert" : "Link"),
+          h.span(
+            m.brokenLink
+              ? "This link couldn’t be opened. Showing your local draft."
+              : "Shared snapshot · Edits stay in this tab until reload.",
+          ),
+          h.a
+            .attrs({ href: location.pathname, target: "_blank", rel: "noopener" })
+            .children(m.brokenLink ? "Open Studio" : "My draft", icon(h, "ArrowUpRight")),
+        ),
+    h.div.class("bar").children(
+      h.div
+        .class("view-switch")
+        .attrs({ role: "group", "aria-label": "Workspace view" })
+        .children(
+          h.button
+            .attrs({
+              "aria-label": "Blueprint",
+              title: "Show diagram",
+              "aria-pressed": String(!m.showCode),
+              "aria-controls": "diagram-view",
+            })
+            .on("click", Msg.View({ code: false }))
+            .children(icon(h, "Pointer")),
+          h.button
+            .attrs({
+              "aria-label": "YAML",
+              title: "Edit YAML code",
+              "aria-pressed": String(m.showCode),
+              "aria-controls": "code-view",
+            })
+            .on("click", Msg.View({ code: true }))
+            .children(icon(h, "Code")),
+        ),
+      h.strong(m.showCode ? "factory.yaml" : dynamic ? "Factory overview" : "Blueprint"),
+      !m.showCode &&
+        !dynamic &&
+        !shared &&
+        h.span.class("count").children(count + " stage" + (count === 1 ? "" : "s")),
+      h.div.class("grow", "file-actions").children(
+        files.length > 0 &&
+          h.button
+            .class("files-button")
+            .attr("title", "Example files")
+            .on("click", Msg.File({ name: files[0].name }))
+            .children(icon(h, "Folder"), "Files"),
+        !m.agent && m.copied && h.small(m.copied),
+      ),
+      tool(h, "Undo2", "Undo", Msg.Undo(), !m.past.length),
+      tool(h, "Redo2", "Redo", Msg.Redo(), !m.future.length),
+      h.span.class("divider"),
+      m.showCode && tool(h, "Wand", "Autocomplete (Ctrl+Space)", Msg.Complete()),
+      m.showCode
+        ? tool(h, m.copied === "Copied" ? "Check" : "Copy", "Copy YAML", Msg.Copy())
+        : h.button
+            .class("secondary", "add-stage")
+            .disabled(!data || !!run || !!shared)
+            .on("click", Msg.AddStage())
+            .children(icon(h, "Plus"), "Add stage"),
+    ),
+    h.div.class("workspace").children(
+      h.div.class("views").children(
+        h.section
+          .class("source")
+          .attr("id", "code-view")
           .children(
-            icon(h, m.brokenLink ? "CircleAlert" : "Link"),
-            h.span(
-              m.brokenLink
-                ? "This link couldn’t be opened. Showing your local draft."
-                : "Shared snapshot · Edits stay in this tab until reload.",
+            h.div.class("editor").onMount(
+              Editor({
+                text: m.text,
+                shared: m.shared,
+                line: m.line,
+                revision: m.revision,
+                completeRequest: m.completeRequest,
+              }),
             ),
-            h.a
-              .attrs({ href: location.pathname, target: "_blank", rel: "noopener" })
-              .children(m.brokenLink ? "Open Studio" : "My draft", icon(h, "ArrowUpRight")),
           ),
-      h.div.class("workspace").children(
-        h.section.class("source").children(
-          h.div.class("bar").children(
-            icon(h, "FileCode2"),
-            h.strong("factory.yaml"),
-            h.div.class("grow"),
-            example &&
-              h.button
-                .class("files-button")
-                .on("click", Msg.File({ name: example.files[0].name }))
-                .children(icon(h, "Folder"), "Files"),
-            !m.agent && m.copied && h.small(m.copied),
-            tool(h, "Wand", "Autocomplete (Ctrl+Space)", Msg.Complete()),
-            tool(h, m.copied === "Copied" ? "Check" : "Copy", "Copy YAML", Msg.Copy()),
-            tool(h, "PanelLeft", "Hide editor", Msg.Fullscreen()),
-          ),
-          h.div.class("editor").onMount(
-            Editor({
-              text: m.text,
-              shared: m.shared,
-              line: m.line,
-              revision: m.revision,
-              completeRequest: m.completeRequest,
-            }),
-          ),
-          data && run && simulation(h, data, run, m),
-          h.div.class("validation", !!issues.length && "invalid").children(
-            h.button
-              .on("click", Msg.Errors())
-              .attr("aria-expanded", String(m.errors))
-              .children(
-                icon(h, issues.length ? "CircleAlert" : "CircleCheck"),
-                issues.length
-                  ? issues.length + " issue" + (issues.length === 1 ? "" : "s")
-                  : "Valid YAML",
-                h.span.class("grow"),
-                h.span
-                  .class("spec-version")
-                  .children(warp ? "Warp v1alpha1 · compatibility" : "Open Factory Spec v0.1"),
-                icon(h, m.errors ? "ChevronDown" : "ChevronUp"),
-              ),
-            m.errors &&
-              h.div
-                .class("issues")
-                .children(
-                  issues.length
-                    ? issues.map((i) =>
-                        h.button
-                          .on("click", Msg.Line({ line: i.line }))
-                          .children(h.b("L" + i.line), i.message),
-                      )
-                    : h.p(
-                        warp
-                          ? "Warp example compatibility checks passed. This checks shared factory and blueprint rules plus the Warp fields used here. It does not validate the full Warp runtime configuration."
-                          : "Factory schema and blueprint checks passed. External worker, runner and prompt files are outside this single-file check.",
+        h.section
+          .class("graph")
+          .attr("id", "diagram-view")
+          .children(
+            h.div.class("canvas", (dynamic || !!shared) && "concealed").onMount(Canvas(m)),
+            shared &&
+              h.div.class("overview").children(
+                shared.extends === demoReference && data
+                  ? extensionDemo(h, data)
+                  : h.div.class("overview-body", "shared-overview").children(
+                      h.div.class("dynamic-label").children(icon(h, "Layers"), "Shared blueprint"),
+                      h.h2(shared.extends),
+                      h.p(
+                        "This import supplies the entire workflow. Edit the settings below in YAML. Studio checks their structure. Only a runtime with access can load the stages, so Play and Add stage are unavailable.",
                       ),
-                ),
-          ),
-        ),
-        h.section.class("graph").children(
-          h.div.class("bar").children(
-            m.fullscreen && tool(h, "PanelLeft", "Show editor", Msg.Fullscreen()),
-            icon(h, "Workflow"),
-            h.strong(dynamic ? "Factory overview" : "Blueprint"),
-            !dynamic && h.span.class("count").children(count + " stage" + (count === 1 ? "" : "s")),
-            h.div.class("grow"),
-            tool(h, "Undo2", "Undo", Msg.Undo(), !m.past.length),
-            tool(h, "Redo2", "Redo", Msg.Redo(), !m.future.length),
-            h.span.class("divider"),
-            h.button
-              .class("secondary", "add-stage")
-              .disabled(!data || !!run)
-              .on("click", Msg.AddStage())
-              .children(icon(h, "Plus"), "Add stage"),
-            !run &&
-              tool(
-                h,
-                m.fullscreen ? "Minimize" : "Maximize",
-                "Toggle full canvas",
-                Msg.Fullscreen(),
+                      (["params", "staffing", "workers", "gateOverrides"] as const).map(
+                        (key) =>
+                          shared[key] &&
+                          h.section.children(
+                            h.strong(key),
+                            h.pre(stringify(shared[key]).trimEnd()),
+                          ),
+                      ),
+                    ),
               ),
+            dynamic && overview(h, example),
+
+            !data &&
+              h.button
+                .class("warning")
+                .on("click", Msg.View({ code: true }))
+                .children("Fix YAML to update the canvas", icon(h, "ArrowRight")),
           ),
-          h.div.class("canvas", dynamic && "concealed").onMount(Canvas(m)),
-          dynamic && overview(h, example),
-          !data && h.span.class("warning").children("Fix YAML to update the canvas"),
-        ),
       ),
-      m.agent && agentPromptDialog(h, m),
-      m.share && shareDialog(h, m),
-      m.gallery && gallery(h, m),
-      m.guide && guide(h, m.guide, m.copied),
-      example && m.file && exampleFiles(h, example, m.file, m.fileBody),
-    );
+      data && run && simulation(h, data, run, m),
+    ),
+    h.div.class("validation", !!issues.length && "invalid").children(
+      h.button
+        .on("click", Msg.Errors())
+        .attr("aria-expanded", String(m.errors))
+        .children(
+          icon(h, issues.length ? "CircleAlert" : "CircleCheck"),
+          issues.length
+            ? issues.length + " issue" + (issues.length === 1 ? "" : "s")
+            : "Valid YAML",
+          h.span.class("grow"),
+          h.span.class("spec-version").children(versionLabel),
+          icon(h, m.errors ? "ChevronDown" : "ChevronUp"),
+        ),
+      m.errors &&
+        h.div.class("issues").children(
+          issues.length
+            ? issues.map((i) =>
+                h.button
+                  .on("click", Msg.Line({ line: i.line, reveal: true }))
+                  .children(h.b("L" + i.line), i.message),
+              )
+            : h.p(
+                warp
+                  ? "Warp example compatibility checks passed. This checks shared factory and blueprint rules plus the Warp fields used here. It does not validate the full Warp runtime configuration."
+                  : version === "0.2.0"
+                    ? "Manifest and local routes checked. Studio does not load external files, resolve shared components or execute hooks."
+                    : 'Studio checked this file against the original 0.1 schema and local routing rules. To use hooks or shared imports, set schemaVersion to "0.2.0".',
+              ),
+          (version === "0.1" || version === "0.2.0") &&
+            h.button
+              .class("changes-link")
+              .on("click", Msg.Guide({ page: whatsNewPage }))
+              .children(icon(h, "BookOpen"), "What’s new in 0.2.0", icon(h, "ArrowRight")),
+        ),
+    ),
+    m.agent && agentPromptDialog(h, m),
+    m.share && shareDialog(h, m),
+    m.gallery && gallery(h, m),
+    m.guide && guide(h, m.guide, m.copied),
+    files.length > 0 && m.file && exampleFiles(h, example, files, m.file, m.fileBody),
+  );
 }
 function withRun(m: Model, run: Run | null) {
   return {
@@ -390,8 +453,7 @@ const Studio = Html.component({
     completeRequest: 0,
     line: 0,
     revision: 0,
-    mobileCanvas: true,
-    fullscreen: false,
+    showCode: !validate(initial).data,
     copied: "",
   }),
   update: {
@@ -405,9 +467,10 @@ const Studio = Html.component({
       $.evolve({
         ...updated($.model, text),
         scope: [],
+        guide: null,
         gallery: false,
         file: "",
-        fullscreen: false,
+        showCode: false,
         past: [...$.model.past.slice(-99), $.model.text],
         future: [],
       }),
@@ -440,9 +503,8 @@ const Studio = Html.component({
     Examples: ($) => $.evolve({ gallery: true, menu: false, query: "", filter: "All" }),
     CloseLibrary: ($) => $.evolve({ gallery: false, file: "" }),
     File: ($, { name }) => {
-      const file = findExample(validate($.model.text).data?.name ?? "")?.files.find(
-        (f) => f.name === name,
-      );
+      const file = filesFor(validate($.model.text).data).find((f) => f.name === name);
+      if (file && "content" in file) return $.evolve({ file: name, fileBody: file.content });
       return file
         ? $.evolve({ file: name, fileBody: "Loading…" }).run(
             ReadCompanion.make({ name, index: file.index }),
@@ -455,11 +517,11 @@ const Studio = Html.component({
     Filter: ($, { filter }) => $.evolve({ filter }),
     Menu: ($) => $.evolve({ menu: !$.model.menu }),
     Errors: ($) => $.evolve({ errors: !$.model.errors }),
-    TogglePanel: ($) => $.evolve({ mobileCanvas: !$.model.mobileCanvas }),
-    Fullscreen: ($) => $.evolve({ fullscreen: !$.model.fullscreen }),
+    View: ($, { code }) => $.evolve({ showCode: code }),
     Complete: ($) => $.evolve({ completeRequest: $.model.completeRequest + 1 }),
     AddStage: ($) => $.evolve({ addRequest: $.model.addRequest + 1 }),
-    Line: ($, { line }) => $.evolve({ line, revision: $.model.revision + 1 }),
+    Line: ($, { line, reveal }) =>
+      $.evolve({ line, showCode: reveal || $.model.showCode, revision: $.model.revision + 1 }),
     OpenScope: ($, { scope }) => $.evolve({ scope, line: 0 }),
     Play: ($) => {
       const m = $.model,
@@ -469,8 +531,7 @@ const Studio = Html.component({
           m,
           !r || (!r.path.length && r.node === "end") ? start() : { ...r, paused: !r.paused },
         ),
-        fullscreen: false,
-        mobileCanvas: true,
+        showCode: r ? m.showCode : false,
       });
     },
     Step: ($) => $.evolve(move($.model)),
@@ -510,6 +571,7 @@ const Studio = Html.component({
       d &&
         !d.done &&
         !d.choices.length &&
+        !d.imported &&
         !d.gate &&
         !m.agent &&
         !m.share &&
@@ -537,9 +599,7 @@ const Studio = Html.component({
                   ? Msg.Menu()
                   : m.run
                     ? Msg.Stop()
-                    : m.fullscreen
-                      ? Msg.Fullscreen()
-                      : Msg.OpenScope({ scope: m.scope.slice(0, -1) }),
+                    : Msg.OpenScope({ scope: m.showCode ? m.scope : m.scope.slice(0, -1) }),
           },
         ]),
     ];

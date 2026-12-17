@@ -1,8 +1,10 @@
+import hooksExample from "../examples/release-hooks.yaml?raw";
+import sharedExample from "../examples/shared-stage.yaml?raw";
 import type { Art } from "../art";
 import type { Icon } from "../icons";
 import { nested } from "../examples";
 
-const manifest = `schemaVersion: "0.1"
+const manifest = `schemaVersion: "0.2.0"
 name: Release notes
 repositories:
   - owner: acme
@@ -76,6 +78,7 @@ export const steps: Step[] = [
 ];
 
 type Chapter = {
+  group?: string;
   label: string;
   icon: Icon;
   title: string;
@@ -83,8 +86,35 @@ type Chapter = {
   sections?: [string, string][];
   sample?: string;
 };
+const whatsNew: Chapter = {
+  group: "Open Factory Spec 0.2.0",
+  label: "What’s new",
+  icon: "Flag",
+  title: "What’s new in 0.2.0",
+  intro:
+    "You can now check individual worker actions with hooks and reuse versioned workers or entire workflows. Both features are optional. Your existing 0.1 files still open unchanged.",
+  sections: [
+    [
+      "When to upgrade from 0.1",
+      "Upgrade only if you need the new features. Export a backup, change this line and check the YAML. The spec now uses semantic versioning. Include all three numbers and the quotes.",
+    ],
+    [
+      "Check an action with hooks",
+      "A gate can ask someone to approve a release. A hook can check a command before a worker runs it. Use `workerDefaults.hooks` for checks a worker can replace and root `hooks` for checks that always apply.",
+    ],
+    [
+      "Reuse a shared component",
+      "In 0.1 you defined each blueprint inline. Now `extends: warp/core@^1` can supply one stage’s workflow or the whole blueprint. You can also assign a shared worker to a single task. Here `^1` selects a compatible 1.x component. The file’s `schemaVersion` stays at 0.2.0.",
+    ],
+    [
+      "What Studio can verify",
+      "Studio checks the YAML and local routes. It never runs hook scripts or downloads shared components. Before a live run, confirm that your runtime supports the hook format and can access every import.",
+    ],
+  ],
+};
 export const chapters: Chapter[] = [
   {
+    group: "Getting started",
     label: "Overview",
     icon: "BookOpen",
     title: "How a factory works",
@@ -101,7 +131,7 @@ export const chapters: Chapter[] = [
     sections: [
       [
         "Choose a version and a name",
-        'Set `schemaVersion` to the quoted string `"0.1"` and give the factory a readable `name`. Each YAML file contains one mapping with unique keys.',
+        'Set `schemaVersion` to the quoted string `"0.2.0"` and give the factory a readable `name`. Each YAML file contains one mapping with unique keys.',
       ],
       [
         "Define the workspace",
@@ -114,11 +144,12 @@ export const chapters: Chapter[] = [
     ],
   },
   {
+    group: "Core concepts",
     label: "Workers & defaults",
     icon: "Bot",
     title: "Who does the work?",
     intro:
-      "A worker is an agent with a set of instructions. Every factory needs at least one worker. Exactly one has the foreman role and coordinates the work.",
+      "A worker is an agent with a set of instructions. After resolving shared components, every factory needs at least one worker. Exactly one must be the foreman who coordinates the work.",
     sections: [
       [
         "Define a worker",
@@ -147,7 +178,7 @@ export const chapters: Chapter[] = [
     icon: "Workflow",
     title: "Map out a workflow",
     intro:
-      "A blueprint is a graph of stages. Each scope has a worker that directs it, an entry point and a map of named stages. The root worker must be the foreman.",
+      "A blueprint is a graph of stages. Write the worker, entry point and stages inline or import them together with `extends` in 0.2.0. The root worker must be the foreman.",
     sections: [
       [
         "Start with an entry point",
@@ -159,7 +190,7 @@ export const chapters: Chapter[] = [
       ],
       [
         "Follow the worker",
-        "When the stage uses the scope’s own worker, the task runs in the same session. A different worker receives a child run. In the editor, hover over a destination and choose Go to line to find its definition.",
+        "When the stage uses the scope’s own worker, the task runs in the same session. A different worker receives a child run. Hover over a stage on the canvas or focus it with the keyboard to see every possible next step. Route numbers follow the YAML order. Choose a destination to trace the path.",
       ],
       [
         "Keep an exit reachable",
@@ -176,7 +207,7 @@ export const chapters: Chapter[] = [
     sections: [
       [
         "Route by condition",
-        "Use `to: review` for one destination. To branch, list pairs of `stage` and `when`. The scope worker evaluates those conditions in order. Each destination is a sibling stage or `end`.",
+        "Use `to: review` for one destination. To branch, list pairs of `stage` and `when`. The scope worker evaluates those conditions in order and chooses one route. Several arrows show alternatives. Each destination is a sibling stage or `end`.",
       ],
       [
         "Ask for a decision",
@@ -195,6 +226,10 @@ export const chapters: Chapter[] = [
     intro:
       "A nested stage gives a group of tasks its own coordinator and entry point. The outer workflow treats the whole group as one stage.",
     sections: [
+      [
+        "Explore a nested diagram",
+        "Choose Engineering review in the project menu. The curved path from Start goes through Research. The blue shortcut skips straight to Work. Hover over Checks inside Work to see how a failed test returns to Build. Click the inner diagram to inspect its routes, then choose Root to return.",
+      ],
       [
         "Create a child scope",
         "Replace the stage’s `prompt` with both `start` and `stages`. The stage still needs its own `worker` and `to`. A worker cannot contain itself through nested scopes, and the root foreman cannot run inside a child scope.",
@@ -239,6 +274,10 @@ export const chapters: Chapter[] = [
       "An automation connects a trigger to a worker or blueprint stage. A webhook can supply an inbound event from another service.",
     sections: [
       [
+        "Explore trigger points",
+        "Open Feature delivery and select Microsoft Teams or Linear above Start to read the demo automation. In Warp default blueprint, GitHub badges on Implement and Review show events that enter those stages directly. Select a badge to see its filters. Studio shows bundled files and never connects to these services.",
+      ],
+      [
         "Define a trigger",
         "Put at least one trigger in the frontmatter of `automations/<name>/automation.md`. Its Markdown body supplies the run prompt. All specified filter conditions must match. A scheduled trigger uses `schedule.cron` in UTC.",
       ],
@@ -273,7 +312,73 @@ export const chapters: Chapter[] = [
       ],
     ],
   },
+  whatsNew,
   {
+    label: "Hooks",
+    icon: "LockKeyhole",
+    title: "Which hooks apply to a worker?",
+    intro:
+      "New in 0.2.0, a hook source points to a directory of checks. In Release hooks, open Check and expand Hook sources. The storefront supplies project checks and the runner supplies a release policy. Play takes you to a separate human approval gate.",
+    sections: [
+      [
+        "Read the lists in order",
+        "A worker inherits `workerDefaults.hooks` unless its `worker.md` declares a replacement list. Setting `hooks: []` there clears the defaults. The runtime always appends root `hooks` last, even for that worker.",
+      ],
+      [
+        "Find the hook directory",
+        "Set `format` to a profile the runtime supports. For example, `cursor` expects a directory containing `hooks.json`. Use an absolute runner path or a path relative to an attached `repository` without `..`. Only repository sources can use `allowDeferred: true` to wait for checkout.",
+      ],
+      [
+        "Try an error case",
+        "Change the repository name in the first hook to an unattached project. Studio flags the mismatch. It never runs hook scripts or checks their availability.",
+      ],
+      [
+        "Handle failures",
+        "Unsupported hooks block the run even with `strict: false`. With `strict: true`, a load failure stops the run before the worker can use the source, and a hook error denies the action.",
+      ],
+      [
+        "What if nobody can approve?",
+        "An unanswered request always denies the action. The default `onAsk: deny` lets the run continue. The release policy uses `onAsk: fail_run` to end it as failed.",
+      ],
+    ],
+    sample: hooksExample,
+  },
+  {
+    label: "Shared components",
+    icon: "Layers",
+    title: "Reuse a blueprint or worker",
+    intro:
+      "In 0.2.0, several factories can use the same hosted workflow. Warp is the first supported source. In `warp/core@^1`, `^1` accepts compatible 1.x releases. Use `@1.0.0` to pin a release or `@latest` for the latest stable version.",
+    sections: [
+      [
+        "Try extends with release notes",
+        "In Examples, open Extend release notes. The shared blueprint supplies Draft, Review and the revision loop. Your factory changes who reviews the notes and what the signoff gate asks. Choose Open playable copy, then Play. Request revisions to follow the original route back to Draft. Undo restores the import. This demo uses a bundled blueprint.",
+      ],
+      [
+        "Import one stage",
+        "Give the wrapper an `extends` reference and a `to` route. Omit `worker`, `prompt`, `start` and `stages`. In Shared engineering stage, choose Simulate return at Engineering. When the imported workflow reaches `end`, the wrapper’s `to: verify` sends work back to the local Verify stage.",
+      ],
+      [
+        "Import the whole graph",
+        "With `blueprint.extends`, omit the root `worker`, `start` and `stages`. Open Shared blueprint in Examples to inspect the import. Play and Add stage are unavailable because the graph lives in the shared component.",
+      ],
+      [
+        "Customize an import",
+        "In Shared blueprint, `params` adds a keyboard check to the review prompt, `staffing` assigns that stage to a local reviewer and `gateOverrides` changes the signoff question. Set a gate to `null` to remove it. Only the runtime can verify the imported names and prompt parameters.",
+      ],
+      [
+        "Choose workers",
+        "Verify uses `worker: warp/core/task-worker@1.0.0` directly. Inside Engineering, `workers` replaces that worker throughout the import. Use an unversioned key and a local worker that extends the same component at a compatible version.",
+      ],
+      [
+        "Extend a worker locally",
+        "In `worker.md`, set `extends` to the shared worker reference. Use `params` to fill declared prompt slots. The Markdown body supplies `additional_instructions` when available. Warp’s shared hooks do not carry over. Your factory’s hooks and permissions still apply.",
+      ],
+    ],
+    sample: sharedExample,
+  },
+  {
+    group: "Reference",
     label: "Files & versions",
     icon: "FilePlus2",
     title: "What belongs in the repository?",
@@ -286,11 +391,11 @@ export const chapters: Chapter[] = [
       ],
       [
         "What Studio checks",
-        "Studio checks the root schema, stage names, routes and reachability. A complete factory also needs real worker, runner and prompt files. Studio cannot verify their existence from a pasted root file. In a Warp example, choose Files to read the bundled resources.",
+        "Studio checks the root schema, stage names, routes and reachability. Only the runtime can resolve shared components. Studio cannot verify separate worker, runner or prompt files from a pasted root file. In a Warp example, choose Files to read the bundled resources.",
       ],
       [
         "Open Factory Spec and Warp",
-        'Use `schemaVersion: "0.1"` for the open spec. The bundled Warp examples use `v1alpha1`. Studio supports their shared graph rules and selected extra fields such as `alias` and `workerHost`. This compatibility check covers only the example profile.',
+        'Use `schemaVersion: "0.2.0"` for new factories. Studio also reads `"0.1"` using its original schema. Change the version before adding hooks or shared imports. The bundled Warp examples use `v1alpha1`. Studio supports their shared graph rules and selected extra fields such as `alias` and `workerHost`. This compatibility check covers only the example profile.',
       ],
       [
         "Extensions",
@@ -306,3 +411,5 @@ export const chapters: Chapter[] = [
       "Search by field name or path. Angle brackets stand for a name you choose. Square brackets mark an item in a list. Nested workflows repeat the same stage fields.",
   },
 ];
+
+export const whatsNewPage = chapters.indexOf(whatsNew);

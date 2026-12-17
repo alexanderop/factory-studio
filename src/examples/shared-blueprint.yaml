@@ -1,0 +1,25 @@
+schemaVersion: "0.2.0"
+name: Shared blueprint
+repositories:
+  - owner: acme
+    name: storefront
+workerDefaults:
+  model: claude-sonnet-4-5
+
+# The imported graph provides the foreman, entry point and stages.
+blueprint:
+  extends: warp/core@^1
+  # These names illustrate a component with a review stage and a text slot.
+  # Check the resolved component's interface before running it.
+  params:
+    review:
+      additional_instructions: { text: Check keyboard navigation at checkout. }
+  # Assign just the review stage to a local worker.
+  staffing:
+    review: accessibility-reviewer
+  # Change the approval question without copying the workflow.
+  gateOverrides:
+    review:
+      signoff:
+        prompt: Has the reviewer tested checkout without a mouse?
+        outputs: Approve or return for fixes.

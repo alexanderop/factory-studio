@@ -52,7 +52,7 @@
   overflow: auto;
   background: #161619;
   border-right: 1px solid #303036;
-  padding: 20px 14px;
+  padding: 16px 14px;
 }
 .guide-side .find input {
   font-size: 12px;
@@ -70,11 +70,11 @@
   color: #91919f;
   font-size: 11px;
   font-weight: 550;
-  margin: 22px 10px 8px;
+  margin: 14px 10px 5px;
 }
 .guide-side nav button,
 .chapter-hits button {
-  height: 35px;
+  height: 32px;
   justify-content: start;
   padding: 0 10px;
   gap: 10px;
@@ -141,6 +141,85 @@
 }
 .topic {
   margin-top: 25px;
+}
+.release-link,
+.release-examples button,
+.version-change {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  width: 100%;
+  height: auto;
+  padding: 12px 15px;
+  margin-top: 14px;
+  gap: 12px;
+  border: 1px solid #444057;
+  background: #9281ff0d;
+  border-radius: 9px;
+  color: #c7bfff;
+  text-align: left;
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: normal;
+}
+.release-link span,
+.release-examples button span {
+  color: #c1c1cd;
+}
+.release-link .icon:last-child,
+.release-examples .icon {
+  margin-left: auto;
+  flex: none;
+}
+.release-examples button {
+  background: #202026;
+  border-color: #36363f;
+  margin-top: 9px;
+}
+.release-examples strong {
+  display: block;
+  font-size: 14px;
+  color: #efeefe;
+  margin-bottom: 3px;
+}
+.release-link:hover,
+.release-examples button:hover {
+  background: #302c44;
+  border-color: #746aa9;
+}
+.version-change {
+  justify-content: center;
+  background: #121216;
+  border-color: #34343b;
+  color: #aeacbd;
+}
+.version-change code:last-child {
+  color: #89e0ba;
+}
+.release-examples a,
+.issues .changes-link {
+  display: inline-flex;
+  color: #c7bfff;
+  font-size: 12px;
+  gap: 6px;
+  align-items: center;
+}
+.release-examples a {
+  margin-top: 18px;
+}
+@media (max-width: 930px) {
+  .release-link span {
+    display: none;
+  }
+}
+@media (max-width: 500px) {
+  .version-change {
+    flex-direction: column;
+    gap: 5px;
+  }
+  .version-change .icon {
+    transform: rotate(90deg);
+  }
 }
 .demo {
   background: #1e1e24;

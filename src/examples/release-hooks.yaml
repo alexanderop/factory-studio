@@ -1,0 +1,48 @@
+schemaVersion: "0.2.0"
+name: Release hooks
+repositories:
+  - owner: acme
+    name: storefront
+
+workerDefaults:
+  model: claude-sonnet-4-5
+  # Workers can replace this list or clear it with hooks: [].
+  hooks:
+    - format: cursor
+      repository: { owner: acme, name: storefront }
+      path: .cursor
+      allowDeferred: true
+      onAsk: deny
+
+# The runner loads these last for every worker, even after an override.
+hooks:
+  - format: cursor
+    path: /opt/company/release-policy
+    strict: true
+    onAsk: fail_run
+
+blueprint:
+  worker: foreman
+  start: { to: check }
+  stages:
+    check:
+      worker: tester
+      prompt: Run the storefront smoke tests and report failing checks.
+      to: review
+    review:
+      worker: foreman
+      prompt: Compare the test report with the release checklist.
+      # This gate asks a person. Hooks check actions inside a worker run.
+      gates:
+        release:
+          prompt: Are the smoke tests green?
+          outputs: Publish or hold.
+      to:
+        - stage: publish
+          when: Publish
+        - stage: end
+          when: Hold for investigation
+    publish:
+      worker: publisher
+      prompt: Publish the approved release and record the version.
+      to: end

@@ -41,6 +41,10 @@ export function illustration(key: Art) {
   return svg;
 }
 export const exampleArt: Readonly<Record<string, Art>> = {
+  "release-hooks": "checkpoint",
+  "shared-stage": "layers",
+  "shared-blueprint": "dossier",
+  "extend-release-notes": "write",
   sketchcast: "clapperboard",
   "single-repo-quickstart": "repo",
   "warp-default-blueprint": "factory",

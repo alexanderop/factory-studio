@@ -50,8 +50,8 @@ export function agentPromptDialog(h: H, m: Model) {
               "Includes the full ",
               h.a
                 .attrs({ href: specSource, target: "_blank", rel: "noreferrer" })
-                .children("Open Factory Spec 0.1", icon(h, "ArrowUpRight")),
-              " and a YAML example. The prompt leaves out your current file.",
+                .children("Open Factory Spec 0.2.0", icon(h, "ArrowUpRight")),
+              ", guidance on hooks and shared components, and a YAML example. The prompt leaves out your current file.",
             ),
           ),
         state.preview &&

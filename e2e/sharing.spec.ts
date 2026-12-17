@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { feature } from "../src/examples";
 
 async function paste(page: Page, source: string) {
+  await page.getByRole("button", { name: "YAML", exact: true }).click();
   await page.getByRole("textbox", { name: "Factory YAML" }).focus();
   await page.keyboard.press("ControlOrMeta+a");
   await page.keyboard.insertText(source);

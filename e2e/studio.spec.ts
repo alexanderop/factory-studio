@@ -36,7 +36,7 @@ test("add a stage, edit it and export YAML, then undo and redo", async ({ page }
   await dialog.getByLabel("Stage name").fill("Unit tests");
   await dialog.getByLabel("Choose stage icon").click();
   await dialog.getByRole("button", { name: "Gauge", exact: true }).click();
-  await dialog.getByLabel("Prompt").fill("Test the patch");
+  await dialog.getByRole("textbox", { name: "Prompt", exact: true }).fill("Test the patch");
   await dialog.getByRole("button", { name: "Add stage" }).click();
   await expect(page.getByRole("button", { name: "Edit Unit tests" })).toBeVisible();
   await page.getByRole("button", { name: "Edit Unit tests" }).click();
@@ -48,6 +48,7 @@ test("add a stage, edit it and export YAML, then undo and redo", async ({ page }
   await expect(page.getByRole("button", { name: "Edit Unit tests" })).toContainText("task-worker");
   await page.getByLabel("Redo").click();
   await expect(page.getByRole("button", { name: "Edit Unit tests" })).toContainText("test-runner");
+  await page.getByRole("button", { name: "YAML", exact: true }).click();
   await expect(page.getByRole("textbox", { name: "Factory YAML" })).toContainText("test-runner");
   await page.reload();
   await expect(page.getByRole("button", { name: "Edit Unit tests" })).toContainText("test-runner");
@@ -61,6 +62,7 @@ test("add a stage, edit it and export YAML, then undo and redo", async ({ page }
 test("paste invalid YAML, recover, and create the first stage of a new factory", async ({
   page,
 }) => {
+  await page.getByRole("button", { name: "YAML", exact: true }).click();
   const editor = page.getByRole("textbox", { name: "Factory YAML" });
   async function paste(value: string) {
     await editor.focus();
@@ -70,7 +72,12 @@ test("paste invalid YAML, recover, and create the first stage of a new factory",
   await paste(feature.replace("to: triage", "to: missing"));
   await expect(page.getByText(/Expected a sibling stage/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Play simulation" })).toBeDisabled();
+  await page.getByRole("button", { name: "Blueprint", exact: true }).click();
+  await expect(page.getByRole("button", { name: /Fix YAML/ })).toBeVisible();
+  await page.getByRole("button", { name: /Expected a sibling stage/ }).click();
+  await expect(editor).toBeVisible();
   await paste(feature.replace("triage-agent", "intake-specialist"));
+  await page.getByRole("button", { name: "Blueprint", exact: true }).click();
   await expect(page.getByRole("button", { name: "Edit Triage" })).toContainText(
     "intake-specialist",
   );
@@ -92,6 +99,7 @@ test("dragging persists layout and inserting on a branch rewrites the right targ
   await page.mouse.down();
   await page.mouse.move(box.x + 30, box.y + 30, { steps: 10 });
   await page.mouse.up();
+  await page.getByRole("button", { name: "YAML", exact: true }).click();
   await expect(page.getByRole("textbox", { name: "Factory YAML" })).toContainText(
     "x-studio-offset",
   );
@@ -99,17 +107,20 @@ test("dragging persists layout and inserting on a branch rewrites the right targ
   await expect(page.getByRole("button", { name: "Reset layout" })).toBeVisible();
   expect((await plan.boundingBox())?.x).toBeLessThan(box.x - 40);
   await page.getByRole("button", { name: "Reset layout" }).click();
+  await page.getByRole("button", { name: "YAML", exact: true }).click();
   await expect(page.getByRole("textbox", { name: "Factory YAML" })).not.toContainText(
     "x-studio-offset",
   );
+  await page.getByRole("button", { name: "Blueprint", exact: true }).click();
   const insert = page.getByRole("button", { name: "Insert stage between Triage and Implement" });
   await insert.hover();
   await insert.click();
   const dialog = page.getByRole("dialog");
-  await expect(dialog.getByLabel("Insert between")).toHaveValue(/Quick fix/);
+  await expect(dialog.getByRole("combobox", { name: "Insert between" })).toHaveText(/Quick fix/);
   await dialog.getByLabel("Stage name").fill("Reproduce");
-  await dialog.getByLabel("Prompt").fill("Check the bug");
+  await dialog.getByRole("textbox", { name: "Prompt", exact: true }).fill("Check the bug");
   await dialog.getByRole("button", { name: "Add stage" }).click();
+  await page.getByRole("button", { name: "YAML", exact: true }).click();
   await expect(page.getByRole("textbox", { name: "Factory YAML" })).toContainText(
     "stage: reproduce",
   );
@@ -140,19 +151,23 @@ test("browse the complete Warp library and load every factory", async ({ page })
   await gallery.getByRole("button", { name: "Dynamic", exact: true }).click();
   await expect(gallery.getByText("Dynamic", { exact: true })).toHaveCount(11);
   await gallery.getByRole("button", { name: "Blueprints", exact: true }).click();
-  await expect(gallery.getByText(/^\d+ stages$/)).toHaveCount(13);
+  await expect(gallery.getByText(/^\d+ stages$/)).toHaveCount(15);
   await gallery.getByRole("button", { name: "All", exact: true }).click();
-  const names = await gallery.getByRole("strong").allTextContents();
-  const cards = names.slice(1).filter((name) => name !== "Sketchcast");
+  const cards = await gallery
+    .locator(".example-card")
+    .filter({ hasNotText: "Open Factory Spec" })
+    .getByRole("strong")
+    .allTextContents();
   expect(cards.length).toBe(22);
   const pictures = await gallery
     .locator(".example-heading .art use")
     .evaluateAll((icons) => icons.map((icon) => icon.getAttribute("href")));
-  expect(new Set(pictures).size).toBe(23);
+  expect(new Set(pictures).size).toBe(27);
   for (const name of cards) {
     await gallery.getByRole("button", { name, exact: true }).click();
     await expect(page.getByRole("button", { name, exact: true })).toBeVisible();
     await expect(page.getByText("Warp v1alpha1 · compatibility")).toBeVisible();
+    await page.getByRole("button", { name: "YAML", exact: true }).click();
     await expect(page.getByRole("textbox", { name: "Factory YAML" })).toContainText("v1alpha1");
     await expect(page.getByRole("button", { name: "Files", exact: true })).toBeVisible();
     await open();
@@ -172,12 +187,14 @@ test("search, read bundled files and edit a dynamic example", async ({ page }) =
   await page.getByText("Add stage").click();
   const form = page.getByRole("dialog");
   await form.getByLabel("Stage name").fill("Investigate");
-  await form.getByLabel("Prompt").fill("Check the CI run");
+  await form.getByRole("textbox", { name: "Prompt", exact: true }).fill("Check the CI run");
   await form.getByRole("button", { name: "Add stage" }).click();
   await expect(page.getByRole("button", { name: "Edit Investigate" })).toContainText("maintainer");
+  await page.getByRole("button", { name: "YAML", exact: true }).click();
   await expect(page.getByRole("textbox", { name: "Factory YAML" })).toContainText(
     "alias: Maintenance",
   );
+  await page.getByRole("button", { name: "Blueprint", exact: true }).click();
   await page.getByLabel("Undo").click();
   await expect(page.getByText("Factory overview")).toBeVisible();
   await page.getByLabel("Undo").click();
@@ -221,7 +238,9 @@ test("stage icons follow edits, history, reload and playback", async ({ page }) 
   await click("Save changes");
   await expect(picture).toHaveAttribute("href", "#art-rocket");
   const yaml = page.getByRole("textbox", { name: "Factory YAML" });
+  await page.getByRole("button", { name: "YAML", exact: true }).click();
   await expect(yaml).toContainText("x-studio-icon: rocket");
+  await page.getByRole("button", { name: "Blueprint", exact: true }).click();
   await click("Undo");
   await expect(picture).toHaveAttribute("href", "#art-inbox");
   await click("Redo");
@@ -247,12 +266,13 @@ test("stage icons follow edits, history, reload and playback", async ({ page }) 
 test("hover help distinguishes YAML fields, highlights roles and jumps to a stage", async ({
   page,
 }) => {
+  await page.getByRole("button", { name: "YAML", exact: true }).click();
   const editor = page.getByRole("textbox", { name: "Factory YAML" });
   const tip = page.getByRole("tooltip");
   const token = (text: string) => editor.getByText(text, { exact: true }).first();
   await token("schemaVersion").hover();
   await expect(tip).toContainText("Required");
-  await expect(tip).toContainText('Use "0.1" in quotes');
+  await expect(tip).toContainText('Use "0.2.0" in quotes');
   await token("prompt").hover();
   await expect(tip).toContainText("blueprint.stages.triage.prompt");
   await expect(tip).toContainText("Conditional");
@@ -275,6 +295,7 @@ test("hover help distinguishes YAML fields, highlights roles and jumps to a stag
   await expect(editor.locator(".cm-activeLine")).toContainText("triage:");
 });
 test("pasted flow YAML shows type, default and enum help even while editing", async ({ page }) => {
+  await page.getByRole("button", { name: "YAML", exact: true }).click();
   const editor = page.getByRole("textbox", { name: "Factory YAML" });
   await editor.focus();
   await page.keyboard.press("ControlOrMeta+a");
@@ -329,6 +350,7 @@ test("read the spec, loop through a review and search the field reference withou
   page,
 }) => {
   const click = (name: string) => page.getByRole("button", { name, exact: true }).click();
+  await page.getByRole("button", { name: "YAML", exact: true }).click();
   const editor = page.getByRole("textbox", { name: "Factory YAML" });
   const before = await editor.textContent();
   await click("Play simulation");
@@ -350,7 +372,7 @@ test("read the spec, loop through a review and search the field reference withou
   await expect(guide.getByRole("heading", { name: "The workflow is complete" })).toBeVisible();
   await click("Start over");
   await click("First factory");
-  await expect(guide.locator("pre")).toContainText('schemaVersion: "0.1"');
+  await expect(guide.locator("pre")).toContainText('schemaVersion: "0.2.0"');
   await click("Field reference");
   const search = guide.getByRole("searchbox");
   await search.fill("harness.auth.secretName");
@@ -367,6 +389,8 @@ test("read the spec, loop through a review and search the field reference withou
   await expect(guide.getByRole("heading", { name: "Who does the work?" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(guide).not.toBeVisible();
+  await expect(choice).toBeVisible();
+  await click("YAML");
   await expect(choice).toBeVisible();
   await expect(editor).toHaveText(before ?? "");
 });
@@ -392,6 +416,7 @@ test("open documentation and switch sections on mobile and tablet", async ({ pag
 test("autocomplete inserts a starter and linked blueprint fields and updates the canvas", async ({
   page,
 }) => {
+  await page.getByRole("button", { name: "YAML", exact: true }).click();
   const editor = page.getByRole("textbox", { name: "Factory YAML" });
   const keys = page.keyboard;
   await editor.focus();
@@ -400,8 +425,11 @@ test("autocomplete inserts a starter and linked blueprint fields and updates the
   await expect(page.getByRole("option", { name: /factory.*Starter YAML/i })).toBeVisible();
   await keys.press("Tab");
   await expect(page.getByText("Valid YAML")).toBeVisible();
+  await page.getByRole("button", { name: "Blueprint", exact: true }).click();
   await expect(page.getByText("No blueprint yet")).toBeVisible();
   await expect(page.getByText("Quick fix", { exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "YAML", exact: true }).click();
+  await editor.focus();
   await keys.type("Release");
   await keys.press("Tab");
   await keys.press("Tab");
@@ -416,6 +444,7 @@ test("autocomplete inserts a starter and linked blueprint fields and updates the
   await expect(editor).toContainText("to: compile");
   await expect(editor).toContainText("name: Release");
   await expect(page.getByText("Valid YAML")).toBeVisible();
+  await page.getByRole("button", { name: "Blueprint", exact: true }).click();
   await expect(page.getByRole("button", { name: "Edit Compile" })).toContainText("compiler");
   await page.getByRole("button", { name: "Play simulation" }).click();
   await expect(page.getByRole("region", { name: "Simulation" })).toContainText("Build the app.");
@@ -423,6 +452,7 @@ test("autocomplete inserts a starter and linked blueprint fields and updates the
 test("autocomplete supports manual invocation, field help, quoted versions, and scoped destinations", async ({
   page,
 }) => {
+  await page.getByRole("button", { name: "YAML", exact: true }).click();
   const editor = page.getByRole("textbox", { name: "Factory YAML" });
   const keys = page.keyboard;
   await editor.focus();
@@ -434,10 +464,10 @@ test("autocomplete supports manual invocation, field help, quoted versions, and 
   await expect(page.getByRole("listbox")).toHaveCount(0);
   await page.getByRole("button", { name: /Autocomplete/ }).click();
   await keys.type("sch");
-  await expect(page.getByText(/Use "0.1" in quotes/)).toBeVisible();
+  await expect(page.getByText(/Use "0.2.0" in quotes/)).toBeVisible();
   await keys.press("Enter");
   await page.getByRole("option", { name: /Open Factory/ }).click();
-  await expect(editor).toContainText('schemaVersion: "0.1"');
+  await expect(editor).toContainText('schemaVersion: "0.2.0"');
   await keys.press("ControlOrMeta+a");
   await keys.insertText(feature.replace("to: triage", "to: "));
   await editor.getByText("to", { exact: true }).first().click();

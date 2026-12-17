@@ -8,6 +8,7 @@ test("the copied agent prompt includes the pinned spec and generates a working S
 }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/");
+  await page.getByRole("button", { name: "YAML", exact: true }).click();
   const editor = page.getByRole("textbox", { name: "Factory YAML" });
   await editor.focus();
   await page.keyboard.press("ControlOrMeta+Home");

@@ -1,0 +1,28 @@
+schemaVersion: "0.2.0"
+name: Shared engineering stage
+repositories:
+  - owner: acme
+    name: storefront
+workerDefaults:
+  model: claude-sonnet-4-5
+
+blueprint:
+  worker: foreman
+  start: { to: triage }
+  stages:
+    triage:
+      worker: foreman
+      prompt: Turn the customer report into steps to reproduce the bug.
+      to: engineering
+    engineering:
+      # Import a whole workflow. Resume at verify when it returns.
+      extends: warp/core@^1
+      # This local worker must extend the same shared component in worker.md.
+      workers:
+        warp/core/task-worker: storefront-developer
+      to: verify
+    verify:
+      # This local stage uses a shared worker directly, pinned to one release.
+      worker: warp/core/task-worker@1.0.0
+      prompt: Replay the original steps and attach the results to the issue.
+      to: end

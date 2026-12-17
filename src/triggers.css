@@ -1,0 +1,145 @@
+.provider-logo {
+  width: 25px;
+  height: 25px;
+  flex: none;
+  object-fit: contain;
+}
+.provider-github,
+.provider-linear {
+  filter: brightness(0) invert(1);
+}
+.trigger-layer {
+  position: absolute;
+  inset: 0;
+  width: 0;
+  height: 0;
+}
+.trigger-layer .wire {
+  pointer-events: none;
+}
+.trigger-entry .trigger-card,
+.trigger-entry .stage-trigger {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border: 1px solid #494958;
+  border-radius: 12px;
+  background: linear-gradient(110deg, #292934, #1d1d25);
+  box-shadow:
+    inset 0 1px #ffffff0a,
+    0 3px 8px #0003;
+}
+.trigger-entry .trigger-card {
+  padding: 0 11px;
+  text-align: left;
+  justify-content: flex-start;
+  gap: 10px;
+}
+.trigger-entry .stage-trigger {
+  width: 29px;
+  height: 29px;
+  padding: 0;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px #111116;
+}
+.stage-trigger .provider-logo {
+  width: 17px;
+  height: 17px;
+}
+.trigger-card .art {
+  width: 27px;
+  height: 27px;
+}
+.trigger-card .provider-teams {
+  width: 30px;
+  height: 30px;
+}
+.trigger-label {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+  color: #b7b6c8;
+  font-size: 11px;
+}
+.trigger-label strong {
+  font-size: 13px;
+  font-weight: 580;
+  color: #f0effa;
+}
+.trigger-label > * {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.trigger-entry button:is(:hover, :focus-visible):not(:disabled),
+.canvas .scene .trigger-target {
+  border-color: #b4a1ff;
+  box-shadow:
+    0 0 0 2px #a88aff30,
+    0 0 20px #937cff25;
+}
+.trigger-layer .trigger-entry:is(:hover, :focus-within) .wire {
+  color: #beaaff;
+  stroke-width: 2.4;
+}
+.tracing .trigger-layer {
+  opacity: 0.42;
+}
+.pan .trigger-entry {
+  pointer-events: none;
+}
+.nested-group .stage-trigger {
+  width: 25px;
+  height: 25px;
+  box-shadow: none;
+  border-color: #5a596c;
+}
+.nested-group .stage-trigger .provider-logo {
+  width: 15px;
+  height: 15px;
+}
+.source-marks {
+  display: flex;
+  gap: 7px;
+  float: right;
+  margin-left: 5px;
+}
+.source-marks .provider-logo,
+.source-marks .art {
+  width: 16px;
+  height: 16px;
+}
+.trigger-info {
+  padding: 0 22px 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: #b9b8cb;
+}
+.trigger-info strong {
+  color: #ebebf3;
+}
+.trigger-info .icon {
+  color: #aa99ff;
+  width: 14px;
+}
+
+.related-triggers {
+  display: flex;
+  flex-wrap: wrap;
+  padding: 0 22px 14px;
+  gap: 6px;
+}
+.related-triggers button {
+  padding: 5px 9px;
+  height: auto;
+  font-size: 12px;
+  background: #27272e;
+  color: #c3c4d2;
+  white-space: normal;
+}
+.related-triggers button[aria-pressed="true"] {
+  color: #d7ceff;
+  background: #3a325b;
+}

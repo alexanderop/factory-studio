@@ -3,6 +3,10 @@ import { fieldHelp, type FieldContext, type Help } from "../yaml/tokens";
 
 const placeholders: Record<string, string> = {
   stages: "<stage>",
+  staffing: "<stage>",
+  workers: "<worker>",
+  params: "<stage>",
+  gateOverrides: "<stage>",
   gates: "<gate>",
   mcpServers: "<server>",
   env: "<variable>",
@@ -35,7 +39,7 @@ function fields() {
       });
     }
   }
-  walk(rootSchema(false), { field: "", role: "", path: "", extension: false, entry: false });
+  walk(rootSchema(), { field: "", role: "", path: "", extension: false, entry: false });
   return entries;
 }
 export const reference = fields();
